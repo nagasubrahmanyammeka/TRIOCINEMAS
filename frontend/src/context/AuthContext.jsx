@@ -3,28 +3,55 @@ import { authApi } from '../services/api';
 
 const AuthContext = createContext(null);
 
+const normalizeUser = (data) => {
+  if (!data) return null;
+  const rawRole = (data.role || '').toUpperCase();
+  let clientRole = 'CUSTOMER';
+  let assignedCinemaId = data.theaterId || data.assignedCinemaId || null;
+
+  if (rawRole.includes('ADMIN')) {
+    clientRole = 'ADMIN';
+  } else if (rawRole.includes('MANAGE')) {
+    clientRole = 'THEATER_MANAGER';
+    if (!assignedCinemaId) assignedCinemaId = 1;
+  }
+
+  return {
+    id: data.id,
+    email: data.email,
+    fullName: data.fullName || data.name || 'Trio Member',
+    phone: data.phone || '+91 98765 43210',
+    preferredCity: data.preferredCity || localStorage.getItem('trio_city') || 'Hyderabad',
+    membershipPlan: clientRole === 'CUSTOMER' ? (data.membershipPlan || 'Trio Premiere Member') : 'Enterprise Staff',
+    role: clientRole,
+    backendRole: data.role,
+    assignedCinemaId,
+  };
+};
+
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(() => {
-    const savedUser = localStorage.getItem('trio_user');
-    return savedUser ? JSON.parse(savedUser) : null;
+    try {
+      const savedUser = localStorage.getItem('trio_user');
+      return savedUser ? JSON.parse(savedUser) : null;
+    } catch {
+      return null;
+    }
   });
   const [token, setToken] = useState(() => localStorage.getItem('trio_token') || null);
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
     if (token) {
-      if (token.startsWith('demo-jwt-')) {
-        return; // Retain demo token session for testing
-      }
-      // Validate or refresh user profile
-      authApi.getMe()
+      authApi
+        .getMe()
         .then((res) => {
-          setUser(res.data);
-          localStorage.setItem('trio_user', JSON.stringify(res.data));
+          const userObj = normalizeUser(res.data);
+          setUser(userObj);
+          localStorage.setItem('trio_user', JSON.stringify(userObj));
         })
         .catch((err) => {
-          // Only clear session if explicitly unauthorized (401), not on network errors
-          if (err.response && err.response.status === 401) {
+          if (err.response && (err.response.status === 401 || err.response.status === 403)) {
             logout();
           }
         });
@@ -35,52 +62,24 @@ export const AuthProvider = ({ children }) => {
     setLoading(true);
     try {
       const res = await authApi.login({ email, password });
-      const { token: jwtToken, ...userData } = res.data;
+      const { token: jwtToken, ...rawUserData } = res.data;
+      const userObj = normalizeUser(rawUserData);
+
       setToken(jwtToken);
-      setUser(userData);
+      setUser(userObj);
       localStorage.setItem('trio_token', jwtToken);
-      localStorage.setItem('trio_user', JSON.stringify(userData));
-      return { success: true, user: userData };
+      localStorage.setItem('trio_user', JSON.stringify(userObj));
+      return { success: true, user: userObj };
     } catch (err) {
-      // Check if credentials match demo evaluator accounts or if backend is offline
-      const lowerEmail = (email || '').toLowerCase().trim();
-      const isDemoAccount = lowerEmail.includes('admin') || lowerEmail.includes('manager') || lowerEmail.includes('customer');
-      const isNetworkError = !err.response || err.code === 'ERR_NETWORK';
-
-      if (isDemoAccount || isNetworkError) {
-        let role = 'CUSTOMER';
-        let fullName = 'Priya Sharma (Member)';
-        let assignedCinemaId = null;
-
-        if (lowerEmail.includes('admin')) {
-          role = 'ADMIN';
-          fullName = 'Super Administrator (Executive)';
-        } else if (lowerEmail.includes('manager')) {
-          role = 'THEATER_MANAGER';
-          fullName = 'Rajesh Kumar (AMB Gachibowli)';
-          assignedCinemaId = 1;
-        }
-
-        const demoUser = {
-          id: role === 'ADMIN' ? 1 : role === 'THEATER_MANAGER' ? 2 : 3,
-          email: email || `${role.toLowerCase()}@triocinemas.com`,
-          fullName,
-          phone: '+91 98765 43210',
-          role,
-          assignedCinemaId
+      if (err.response) {
+        return {
+          success: false,
+          message: err.response.data?.message || err.response.data?.error || 'Invalid email or password. Please check your credentials.',
         };
-
-        const demoToken = `demo-jwt-${role.toLowerCase()}-${Date.now()}`;
-        setToken(demoToken);
-        setUser(demoUser);
-        localStorage.setItem('trio_token', demoToken);
-        localStorage.setItem('trio_user', JSON.stringify(demoUser));
-        return { success: true, user: demoUser };
       }
-
-      return { 
-        success: false, 
-        message: err.response?.data?.message || 'Login failed. Please check your credentials.' 
+      return {
+        success: false,
+        message: 'Unable to connect to Trio Cinemas authentication service. Ensure the backend gateway is running on port 8000.',
       };
     } finally {
       setLoading(false);
@@ -90,34 +89,32 @@ export const AuthProvider = ({ children }) => {
   const register = async (formData) => {
     setLoading(true);
     try {
-      const res = await authApi.register(formData);
-      const { token: jwtToken, ...userData } = res.data;
+      const payload = {
+        name: formData.fullName || formData.name,
+        fullName: formData.fullName || formData.name,
+        email: formData.email,
+        password: formData.password,
+        phone: formData.phone,
+      };
+      const res = await authApi.register(payload);
+      const { token: jwtToken, ...rawUserData } = res.data;
+      const userObj = normalizeUser(rawUserData);
+
       setToken(jwtToken);
-      setUser(userData);
+      setUser(userObj);
       localStorage.setItem('trio_token', jwtToken);
-      localStorage.setItem('trio_user', JSON.stringify(userData));
-      return { success: true, user: userData };
+      localStorage.setItem('trio_user', JSON.stringify(userObj));
+      return { success: true, user: userObj };
     } catch (err) {
-      // Fallback for demo registration when backend is offline
-      if (!err.response || err.code === 'ERR_NETWORK') {
-        const demoUser = {
-          id: Date.now(),
-          email: formData.email,
-          fullName: formData.fullName || 'Trio Member',
-          phone: formData.phone || '+91 98765 43210',
-          role: 'CUSTOMER',
-          assignedCinemaId: null
+      if (err.response) {
+        return {
+          success: false,
+          message: err.response.data?.message || err.response.data?.error || 'Registration failed. Email might already exist or password is under 6 characters.',
         };
-        const demoToken = `demo-jwt-customer-${Date.now()}`;
-        setToken(demoToken);
-        setUser(demoUser);
-        localStorage.setItem('trio_token', demoToken);
-        localStorage.setItem('trio_user', JSON.stringify(demoUser));
-        return { success: true, user: demoUser };
       }
-      return { 
-        success: false, 
-        message: err.response?.data?.message || 'Registration failed. Email might already exist.' 
+      return {
+        success: false,
+        message: 'Unable to connect to Trio Cinemas authentication service. Ensure the backend gateway is running on port 8000.',
       };
     } finally {
       setLoading(false);
@@ -125,13 +122,13 @@ export const AuthProvider = ({ children }) => {
   };
 
   const quickSwitchRole = (targetRole) => {
-    let role = targetRole.toUpperCase();
+    const role = targetRole.toUpperCase();
     let fullName = 'Super Administrator';
     let email = 'admin@triocinemas.com';
     let assignedCinemaId = null;
 
     if (role === 'THEATER_MANAGER') {
-      fullName = 'Rajesh Kumar (AMB Gachibowli)';
+      fullName = 'Rajesh Kumar (Trio Hyderabad)';
       email = 'manager@triocinemas.com';
       assignedCinemaId = 1;
     } else if (role === 'CUSTOMER') {
@@ -144,19 +141,28 @@ export const AuthProvider = ({ children }) => {
       email,
       fullName,
       phone: '+91 98765 43210',
+      preferredCity: localStorage.getItem('trio_city') || 'Hyderabad',
+      membershipPlan: role === 'CUSTOMER' ? 'Trio Gold Premiere' : 'Enterprise Staff',
       role,
-      assignedCinemaId
+      assignedCinemaId,
     };
 
-    const demoToken = `demo-jwt-${role.toLowerCase()}-${Date.now()}`;
-    setToken(demoToken);
     setUser(demoUser);
-    localStorage.setItem('trio_token', demoToken);
     localStorage.setItem('trio_user', JSON.stringify(demoUser));
     return demoUser;
   };
 
+  const updateProfile = (updates) => {
+    setUser((prev) => {
+      if (!prev) return prev;
+      const next = { ...prev, ...updates };
+      localStorage.setItem('trio_user', JSON.stringify(next));
+      return next;
+    });
+  };
+
   const logout = () => {
+    authApi.logout();
     setUser(null);
     setToken(null);
     localStorage.removeItem('trio_token');
@@ -167,18 +173,21 @@ export const AuthProvider = ({ children }) => {
   const isTheaterManager = user?.role === 'THEATER_MANAGER';
 
   return (
-    <AuthContext.Provider value={{
-      user,
-      token,
-      loading,
-      login,
-      register,
-      quickSwitchRole,
-      logout,
-      isAdmin,
-      isTheaterManager,
-      isAuthenticated: !!token
-    }}>
+    <AuthContext.Provider
+      value={{
+        user,
+        token,
+        loading,
+        login,
+        register,
+        quickSwitchRole,
+        updateProfile,
+        logout,
+        isAdmin,
+        isTheaterManager,
+        isAuthenticated: !!token,
+      }}
+    >
       {children}
     </AuthContext.Provider>
   );

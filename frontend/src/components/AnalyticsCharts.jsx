@@ -224,29 +224,30 @@ export function MovieRevenueBarChart({ movieList = [], totalRevenue = null }) {
               }}
             >
               {/* Title & Numbers */}
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.85rem' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.35rem 0.75rem', fontSize: '0.85rem' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap', minWidth: 0 }}>
                   <span style={{ 
                     fontSize: '0.78rem', 
                     fontWeight: 600, 
                     color: 'var(--muted-foreground)',
-                    width: '16px'
+                    width: '16px',
+                    flexShrink: 0
                   }}>
                     {idx + 1}.
                   </span>
                   <span style={{ fontWeight: 600, color: 'var(--foreground)' }}>
                     {movie.title}
                   </span>
-                  <span style={{ fontSize: '0.72rem', color: 'var(--muted-foreground)' }}>
+                  <span style={{ fontSize: '0.75rem', color: 'var(--muted-foreground)' }}>
                     ({movie.format})
                   </span>
                 </div>
 
-                <div style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>
+                <div style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums', flexShrink: 0, marginLeft: 'auto' }}>
                   <span style={{ fontWeight: 600, color: 'var(--foreground)' }}>
                     {sortBy === 'revenue' ? `₹${movie.revenue.toLocaleString('en-IN')}` : `${movie.bookings} bookings`}
                   </span>
-                  <span style={{ fontSize: '0.72rem', color: 'var(--muted-foreground)', marginLeft: '0.45rem' }}>
+                  <span style={{ fontSize: '0.75rem', color: 'var(--muted-foreground)', marginLeft: '0.45rem' }}>
                     ({shareOfTotal}%)
                   </span>
                 </div>
@@ -405,8 +406,8 @@ export function BookingTrendAreaChart() {
         >
           <defs>
             <linearGradient id="cleanAmberArea" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#c96240" stopOpacity="0.14" />
-              <stop offset="100%" stopColor="#c96240" stopOpacity="0.0" />
+              <stop offset="0%" stopColor="#b88d5e" stopOpacity="0.22" />
+              <stop offset="100%" stopColor="#b88d5e" stopOpacity="0.0" />
             </linearGradient>
           </defs>
 
@@ -458,7 +459,7 @@ export function BookingTrendAreaChart() {
           <path
             d={linePath}
             fill="none"
-            stroke="#c96240"
+            stroke="#d8b78e"
             strokeWidth="2"
             strokeLinecap="round"
             strokeLinejoin="round"
@@ -474,7 +475,7 @@ export function BookingTrendAreaChart() {
                   y1={paddingTop}
                   x2={p.x}
                   y2={baselineY}
-                  stroke="#c96240"
+                  stroke="#d8b78e"
                   strokeWidth="1"
                   strokeDasharray="2 2"
                   opacity="0.6"
@@ -486,7 +487,7 @@ export function BookingTrendAreaChart() {
                 cy={p.y}
                 r={hoveredPoint?.time === p.time ? 5 : 3.5}
                 fill="var(--card)"
-                stroke="#c96240"
+                stroke="#d8b78e"
                 strokeWidth="2"
                 style={{ transition: 'all 0.15s ease' }}
               />
@@ -540,7 +541,7 @@ export function BookingTrendAreaChart() {
         <span style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
           <Clock size={13} color="var(--primary)" /> Peak Booking Window: <strong style={{ color: 'var(--foreground)' }}>07:00 PM – 10:00 PM</strong>
         </span>
-        <span style={{ color: '#10b981', fontWeight: 500 }}>
+        <span style={{ color: 'var(--success)', fontWeight: 500 }}>
           +26.4% vs previous window
         </span>
       </div>
@@ -590,7 +591,7 @@ export function TrendingMoviesGauge({ movieList = [] }) {
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.72rem', color: 'var(--muted-foreground)' }}>
-          <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: '#10b981', display: 'inline-block' }} />
+          <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: 'var(--success)', display: 'inline-block' }} />
           Live
         </div>
       </div>
@@ -616,9 +617,9 @@ export function TrendingMoviesGauge({ movieList = [] }) {
             };
           } else if (occ >= 80) {
             badgeStyle = {
-              border: '1px solid rgba(245, 158, 11, 0.3)',
-              background: 'rgba(245, 158, 11, 0.08)',
-              color: '#f59e0b',
+              border: '1px solid rgba(201, 164, 92, 0.3)',
+              background: 'rgba(201, 164, 92, 0.08)',
+              color: 'var(--accent-brass)',
               text: 'Filling Fast'
             };
           }
@@ -655,10 +656,10 @@ export function TrendingMoviesGauge({ movieList = [] }) {
                 </div>
               </div>
 
-              {/* Progress Bar & Status */}
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flex: 1, minWidth: '150px', maxWidth: '260px' }}>
-                <div style={{ flex: 1 }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.72rem', marginBottom: '0.2rem', fontVariantNumeric: 'tabular-nums' }}>
+              {/* Progress Bar & Fixed-Width Status Column */}
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 112px', alignItems: 'center', gap: '0.75rem', flex: '1 1 220px', maxWidth: '280px' }}>
+                <div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.75rem', marginBottom: '0.2rem', fontVariantNumeric: 'tabular-nums' }}>
                     <span style={{ color: 'var(--muted-foreground)' }}>Occupancy</span>
                     <strong style={{ color: 'var(--foreground)' }}>{occ}%</strong>
                   </div>
@@ -673,14 +674,15 @@ export function TrendingMoviesGauge({ movieList = [] }) {
                 </div>
 
                 <span style={{
-                  fontSize: '0.7rem',
-                  fontWeight: 500,
+                  fontSize: '0.75rem',
+                  fontWeight: 600,
                   color: badgeStyle.color,
                   background: badgeStyle.background,
                   border: badgeStyle.border,
-                  padding: '0.15rem 0.45rem',
+                  padding: '0.18rem 0.45rem',
                   borderRadius: 'var(--radius-xs)',
-                  whiteSpace: 'nowrap'
+                  whiteSpace: 'nowrap',
+                  textAlign: 'center'
                 }}>
                   {badgeStyle.text}
                 </span>
@@ -704,7 +706,7 @@ export function TrendingMoviesGauge({ movieList = [] }) {
       }}>
         <span>Multiplex Average Hall Load</span>
         <span style={{ fontWeight: 600, color: 'var(--foreground)' }}>
-          Overall Fill: <span style={{ color: '#10b981' }}>{avgOccupancy}%</span>
+          Overall Fill: <span style={{ color: 'var(--success)' }}>{avgOccupancy}%</span>
         </span>
       </div>
     </div>
@@ -839,7 +841,7 @@ export default function AnalyticsDashboard({ movies = [], shows = [], bookings =
           <div style={{ fontSize: '1.15rem', fontWeight: 600, color: 'var(--foreground)', marginTop: '0.3rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
             {mostTrending?.title || 'Kalki 2898 AD'}
           </div>
-          <div style={{ fontSize: '0.8rem', color: '#10b981', marginTop: '0.2rem', fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>
+          <div style={{ fontSize: '0.8rem', color: 'var(--success)', marginTop: '0.2rem', fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>
             {mostTrending?.occupancy || 92}% Occupancy
           </div>
         </div>

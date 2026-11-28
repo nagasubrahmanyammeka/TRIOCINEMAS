@@ -72,6 +72,7 @@ CREATE TABLE screens (
     name VARCHAR(100) NOT NULL,
     screen_type VARCHAR(50) NOT NULL DEFAULT 'STANDARD', -- 'IMAX', 'DOLBY_ATMOS', '4DX', 'VIP_GOLD', 'STANDARD'
     total_seats INT NOT NULL DEFAULT 40,
+    layout_json TEXT,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -83,8 +84,9 @@ CREATE TABLE physical_seats (
     screen_id BIGINT NOT NULL REFERENCES screens(id) ON DELETE CASCADE,
     seat_row VARCHAR(5) NOT NULL,
     seat_number INT NOT NULL,
-    seat_type VARCHAR(50) NOT NULL DEFAULT 'STANDARD', -- 'STANDARD', 'PREMIUM', 'RECLINER'
+    seat_type VARCHAR(50) NOT NULL DEFAULT 'STANDARD', -- 'STANDARD', 'SILVER', 'GOLD', 'PLATINUM', 'VIP', 'COUPLE', 'WHEELCHAIR'
     base_price DECIMAL(10, 2) NOT NULL DEFAULT 200.00,
+    seat_status VARCHAR(30) NOT NULL DEFAULT 'ACTIVE', -- 'ACTIVE', 'DISABLED', 'BROKEN'
     CONSTRAINT uq_screen_seat UNIQUE (screen_id, seat_row, seat_number)
 );
 

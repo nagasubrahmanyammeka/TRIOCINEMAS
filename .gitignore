@@ -1,0 +1,38 @@
+# Node.js dependencies & build
+node_modules/
+dist/
+build/
+.npm
+.eslintcache
+
+# Java & Maven
+target/
+*.class
+*.jar
+*.war
+*.ear
+cp.txt
+**/cp.txt
+hs_err_pid*
+*.log
+.mvn/wrapper/maven-wrapper.jar
+
+# IDE & Editor
+.idea/
+*.iml
+.vscode/
+.settings/
+.project
+.classpath
+.metadata/
+
+# Environment & OS
+.env
+.env.local
+.DS_Store
+Thumbs.db
+
+# Project-specific backups and agents
+backend_backup/
+.agent/
+.agents/

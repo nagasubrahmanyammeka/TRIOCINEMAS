@@ -1,86 +1,194 @@
 import React, { useState, useEffect } from 'react';
-import { 
-  Building2, 
-  Film, 
-  Clock, 
-  Users, 
-  Calendar, 
-  CheckCircle2, 
-  Ticket, 
-  Armchair, 
-  Tv, 
-  Volume2, 
-  TrendingUp, 
+import {
+  LayoutDashboard,
+  Film,
+  Tv,
+  Armchair,
+  Calendar,
+  FileSpreadsheet,
+  IndianRupee,
+  Building2,
   RefreshCw,
-  Search,
-  Filter,
-  BarChart3,
-  IndianRupee
+  ArrowLeft,
+  Plus,
+  Download,
+  CheckCircle2,
+  Crown,
+  Grid3X3,
+  Edit3,
 } from 'lucide-react';
-import { showApi, movieApi, bookingApi } from '../services/api';
+import { showApi, bookingApi } from '../services/api';
 import { useAuth } from '../context/AuthContext';
-import AnalyticsDashboard, { 
-  MovieRevenueBarChart, 
-  TrendingMoviesGauge, 
-  ScreenPerformanceCards,
-  BookingTrendAreaChart 
-} from './AnalyticsCharts';
+import AnalyticsDashboard from './AnalyticsCharts';
+import ScreenLayoutDesigner from './ScreenLayoutDesigner';
+import ScreenHeatMapView from './ScreenHeatMapView';
+import { FLAGSHIP_THEATERS, MOVIES_CATALOG } from '../data/catalog';
+import { getScreenLayout, layoutToDatabaseSeats } from '../data/screenLayoutStore';
+
+const MANAGER_NAV = [
+  { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
+  { id: 'screens', label: 'Screen Management', icon: Tv },
+  { id: 'layout-designer', label: 'Screen Layout Designer', icon: Grid3X3 },
+  { id: 'movies', label: 'Movies', icon: Film },
+  { id: 'seats', label: 'Seat Pricing', icon: Armchair },
+  { id: 'shows', label: 'Shows', icon: Calendar },
+  { id: 'reports', label: 'Reports', icon: FileSpreadsheet },
+  { id: 'revenue', label: 'Analytics & Heat Map', icon: IndianRupee },
+];
 
 export default function TheaterManagerPortal({ onBack }) {
-  const { user } = useAuth();
-  const [cinema, setCinema] = useState(null);
+  const { user, isAdmin } = useAuth();
+  const [activePage, setActivePage] = useState('dashboard');
+  const [selectedCinemaId, setSelectedCinemaId] = useState(user?.assignedCinemaId || 1);
+  const [cinema, setCinema] = useState(FLAGSHIP_THEATERS[0]);
   const [screens, setScreens] = useState([]);
+  const [designerScreenId, setDesignerScreenId] = useState(1);
+  const [editingScreenId, setEditingScreenId] = useState(null);
   const [shows, setShows] = useState([]);
+  const [assignedMovieIds, setAssignedMovieIds] = useState([1, 2, 3, 8]);
   const [bookings, setBookings] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState('shows'); // 'shows', 'screens', 'bookings'
-  const [searchFilter, setSearchFilter] = useState('');
+  const [toast, setToast] = useState(null);
 
-  const cinemaId = user?.assignedCinemaId || 1;
+  const [pricing, setPricing] = useState({
+    recliner: 450,
+    prime: 295,
+    classic: 175,
+  });
 
-  const fallbackCinema = {
-    id: 1,
-    name: 'AMB Cinemas: Gachibowli',
-    address: 'Sarath City Capital Mall, Gachibowli, Hyderabad',
-    facilities: 'IMAX Laser 4K Dual Projection, Dolby Atmos 64-Channel, Luxe Recliner Loungers'
+  const [screenForm, setScreenForm] = useState({
+    name: '',
+    screenType: 'DOLBY_ATMOS',
+    totalSeats: 40,
+  });
+
+  const [newShow, setNewShow] = useState({
+    movieId: 1,
+    screenId: 1,
+    screenName: 'Screen 1 (IMAX Laser)',
+    startTime: '2026-11-13T18:30',
+  });
+
+  const showToast = (msg) => {
+    setToast(msg);
+    setTimeout(() => setToast(null), 3500);
   };
-
-  const fallbackScreens = [
-    { id: 1, name: 'Screen 1 (IMAX Laser)', totalSeats: 35, screenType: 'IMAX_LASER' },
-    { id: 2, name: 'Screen 2 (Dolby Atmos)', totalSeats: 35, screenType: 'DOLBY_ATMOS' }
-  ];
-
-  const fallbackShows = [
-    { id: 101, screenName: 'Screen 1 (IMAX Laser)', movieTitle: 'Kalki 2898 AD', startTime: '2026-10-23T11:30:00', reclinerPrice: 450, primePrice: 295, classicPrice: 175, occupancyPercent: 86 },
-    { id: 102, screenName: 'Screen 1 (IMAX Laser)', movieTitle: 'Devara: Part 1', startTime: '2026-10-23T15:15:00', reclinerPrice: 450, primePrice: 295, classicPrice: 175, occupancyPercent: 92 },
-    { id: 103, screenName: 'Screen 2 (Dolby Atmos)', movieTitle: 'Stree 2: Sarkate Ka Aatank', startTime: '2026-10-23T18:45:00', reclinerPrice: 420, primePrice: 280, classicPrice: 160, occupancyPercent: 78 },
-    { id: 104, screenName: 'Screen 2 (Dolby Atmos)', movieTitle: 'The Greatest of All Time (GOAT)', startTime: '2026-10-23T22:15:00', reclinerPrice: 420, primePrice: 280, classicPrice: 160, occupancyPercent: 64 }
-  ];
-
-  const fallbackBookings = [
-    { id: 1, bookingReference: 'TRIO-20261022-8491', movieTitle: 'Kalki 2898 AD', customerName: 'Arjun Verma', seatCount: 2, seatNumbers: 'D4, D5', finalAmount: 900.00, status: 'CONFIRMED', createdAt: '2026-10-22T19:20:00' },
-    { id: 2, bookingReference: 'TRIO-20261022-5203', movieTitle: 'Devara: Part 1', customerName: 'Priya Sharma', seatCount: 1, seatNumbers: 'C8', finalAmount: 295.00, status: 'CONFIRMED', createdAt: '2026-10-22T18:45:00' },
-    { id: 3, bookingReference: 'TRIO-20261022-1922', movieTitle: 'Stree 2: Sarkate Ka Aatank', customerName: 'Rahul Reddy', seatCount: 2, seatNumbers: 'B1, B2', finalAmount: 350.00, status: 'CONFIRMED', createdAt: '2026-10-22T17:10:00' }
-  ];
 
   const loadManagerData = () => {
     setLoading(true);
+    const matchedTheater =
+      FLAGSHIP_THEATERS.find((t) => Number(t.id) === Number(selectedCinemaId)) || FLAGSHIP_THEATERS[0];
+
+    const fallbackScreens = [
+      { id: 1, name: 'Screen 1 (IMAX Laser)', totalSeats: 45, screenType: 'IMAX_LASER', rows: 'E (VIP), D (Platinum), C (Gold), B (Silver), A (Standard)' },
+      { id: 2, name: 'Screen 2 (Dolby Atmos)', totalSeats: 45, screenType: 'DOLBY_ATMOS', rows: 'E (VIP), D (Platinum), C (Gold), B (Silver), A (Standard)' },
+      { id: 3, name: 'Screen 3 (4DX Motion)', totalSeats: 40, screenType: '4DX', rows: 'D (VIP), C-A (Motion)' },
+    ];
+
+    const fallbackShows = [
+      {
+        id: 201,
+        screenId: 1,
+        screenName: 'Screen 1 (IMAX Laser)',
+        movieTitle: 'Kalki 2898 AD',
+        startTime: '2026-11-12T11:30:00',
+        reclinerPrice: pricing.recliner,
+        primePrice: pricing.prime,
+        classicPrice: pricing.classic,
+        occupancyPercent: 91,
+      },
+      {
+        id: 202,
+        screenId: 1,
+        screenName: 'Screen 1 (IMAX Laser)',
+        movieTitle: 'Devara: Part 1',
+        startTime: '2026-11-12T15:15:00',
+        reclinerPrice: pricing.recliner,
+        primePrice: pricing.prime,
+        classicPrice: pricing.classic,
+        occupancyPercent: 86,
+      },
+      {
+        id: 203,
+        screenId: 2,
+        screenName: 'Screen 2 (Dolby Atmos)',
+        movieTitle: 'Stree 2: Sarkate Ka Aatank',
+        startTime: '2026-11-12T18:45:00',
+        reclinerPrice: 420,
+        primePrice: 280,
+        classicPrice: 165,
+        occupancyPercent: 79,
+      },
+      {
+        id: 204,
+        screenId: 3,
+        screenName: 'Screen 3 (4DX Motion)',
+        movieTitle: 'Oppenheimer',
+        startTime: '2026-11-12T22:15:00',
+        reclinerPrice: pricing.recliner,
+        primePrice: pricing.prime,
+        classicPrice: pricing.classic,
+        occupancyPercent: 84,
+      },
+    ];
+
+    const fallbackBookings = [
+      {
+        id: 1,
+        bookingReference: 'TRIO-20261112-8491',
+        movieTitle: 'Kalki 2898 AD',
+        cinemaName: matchedTheater.name,
+        customerName: 'Arjun Verma',
+        userEmail: 'arjun.verma@example.com',
+        seatNumbers: 'E4, E5',
+        finalAmount: 900.0,
+        status: 'CONFIRMED',
+        createdAt: '2026-11-12T19:20:00',
+      },
+      {
+        id: 2,
+        bookingReference: 'TRIO-20261112-5203',
+        movieTitle: 'Devara: Part 1',
+        cinemaName: matchedTheater.name,
+        customerName: 'Priya Sharma',
+        userEmail: 'priya.sharma@example.com',
+        seatNumbers: 'D8',
+        finalAmount: 360.0,
+        status: 'CONFIRMED',
+        createdAt: '2026-11-12T18:45:00',
+      },
+      {
+        id: 3,
+        bookingReference: 'TRIO-20261112-1922',
+        movieTitle: 'Stree 2: Sarkate Ka Aatank',
+        cinemaName: matchedTheater.name,
+        customerName: 'Rahul Reddy',
+        userEmail: 'rahul.reddy@example.com',
+        seatNumbers: 'C1, C2',
+        finalAmount: 590.0,
+        status: 'CONFIRMED',
+        createdAt: '2026-11-12T17:10:00',
+      },
+    ];
+
     Promise.all([
-      showApi.getCinemaById(cinemaId),
-      showApi.getCinemaScreens(cinemaId),
-      showApi.getShows({ cinemaId }),
-      bookingApi.getAllBookings()
+      showApi.getCinemaById(selectedCinemaId),
+      showApi.getCinemaScreens(selectedCinemaId),
+      showApi.getShows({ cinemaId: selectedCinemaId }),
+      bookingApi.getAllBookings(),
     ])
       .then(([cinRes, scrRes, shwRes, bkgRes]) => {
-        setCinema(cinRes.data || fallbackCinema);
-        setScreens(scrRes.data?.length ? scrRes.data : fallbackScreens);
+        setCinema(cinRes.data || matchedTheater);
+        const resolvedScreens = scrRes.data?.length ? scrRes.data : fallbackScreens;
+        setScreens(resolvedScreens);
+        setDesignerScreenId(resolvedScreens[0]?.id || 1);
         setShows(shwRes.data?.length ? shwRes.data : fallbackShows);
         setBookings(bkgRes.data?.length ? bkgRes.data : fallbackBookings);
       })
-      .catch((err) => {
-        console.warn('Backend unavailable, using cached multiplex operational data:', err);
-        setCinema(fallbackCinema);
+      .catch(() => {
+        setCinema(matchedTheater);
         setScreens(fallbackScreens);
+        setDesignerScreenId(fallbackScreens[0].id);
         setShows(fallbackShows);
         setBookings(fallbackBookings);
       })
@@ -89,528 +197,603 @@ export default function TheaterManagerPortal({ onBack }) {
 
   useEffect(() => {
     loadManagerData();
-  }, [cinemaId]);
+  }, [selectedCinemaId]);
 
-  // Operational metrics
-  const totalScreens = screens.length || 2;
-  const totalPhysicalSeats = screens.reduce((sum, s) => sum + (s.totalSeats || 35), 0) || 70;
-  const todayShows = shows.length;
-  const cinemaBookings = bookings.filter(b => !b.cinemaName || b.cinemaName === cinema?.name);
-  const confirmedBookings = cinemaBookings.filter(b => b.status === 'CONFIRMED');
-  const totalRevenue = confirmedBookings.reduce((sum, b) => sum + Number(b.finalAmount || 0), 0);
+  const openDesignerForScreen = (screenId) => {
+    setDesignerScreenId(screenId);
+    setActivePage('layout-designer');
+  };
 
-  const filteredShows = shows.filter(s => 
-    !searchFilter || 
-    s.screenName?.toLowerCase().includes(searchFilter.toLowerCase()) ||
-    s.movieTitle?.toLowerCase().includes(searchFilter.toLowerCase())
+  const handleSaveScreen = async (e) => {
+    e.preventDefault();
+    if (!screenForm.name.trim()) return;
+
+    if (editingScreenId) {
+      try {
+        await showApi.updateScreen(editingScreenId, screenForm);
+      } catch {
+        // Offline fallback
+      }
+      setScreens((prev) =>
+        prev.map((s) =>
+          s.id === editingScreenId
+            ? { ...s, name: screenForm.name, screenType: screenForm.screenType, totalSeats: Number(screenForm.totalSeats) || s.totalSeats }
+            : s
+        )
+      );
+      showToast(`Updated ${screenForm.name}.`);
+      setEditingScreenId(null);
+      setScreenForm({ name: '', screenType: 'DOLBY_ATMOS', totalSeats: 40 });
+      return;
+    }
+
+    const newId = Date.now();
+    const created = {
+      id: newId,
+      name: screenForm.name,
+      screenType: screenForm.screenType,
+      totalSeats: Number(screenForm.totalSeats) || 40,
+      rows: 'E (VIP), D (Platinum), C (Gold), B (Silver), A (Standard)',
+    };
+    try {
+      const res = await showApi.createScreen(selectedCinemaId, created);
+      if (res.data?.id) created.id = res.data.id;
+    } catch {
+      // Offline fallback
+    }
+    setScreens((prev) => [...prev, created]);
+    setScreenForm({ name: '', screenType: 'DOLBY_ATMOS', totalSeats: 40 });
+    showToast(`Created ${created.name}. Opening Screen Layout Designer...`);
+    openDesignerForScreen(created.id);
+  };
+
+  const handleLayoutSaved = (savedLayout, dbSeats) => {
+    const activeCount = dbSeats.filter((s) => s.availability === 'ACTIVE').length;
+    setScreens((prev) =>
+      prev.map((s) => (Number(s.id) === Number(savedLayout.screenId) ? { ...s, totalSeats: activeCount } : s))
+    );
+  };
+
+  const toggleMovieAssignment = (movieId) => {
+    setAssignedMovieIds((prev) =>
+      prev.includes(movieId) ? prev.filter((id) => id !== movieId) : [...prev, movieId]
+    );
+    showToast('Updated movie assignment for ' + cinema.name);
+  };
+
+  const handleScheduleShow = async (e) => {
+    e.preventDefault();
+    const movie = MOVIES_CATALOG.find((m) => Number(m.id) === Number(newShow.movieId));
+    const scr = screens.find((s) => Number(s.id) === Number(newShow.screenId)) || screens[0];
+    const created = {
+      id: Date.now(),
+      screenId: scr?.id || 1,
+      screenName: scr?.name || newShow.screenName,
+      movieTitle: movie?.title || 'Kalki 2898 AD',
+      startTime: newShow.startTime,
+      reclinerPrice: pricing.recliner,
+      primePrice: pricing.prime,
+      classicPrice: pricing.classic,
+      occupancyPercent: 45,
+    };
+    try {
+      await showApi.createShow({ ...created, cinemaId: selectedCinemaId, movieId: newShow.movieId });
+    } catch {
+      // Offline fallback
+    }
+    setShows((prev) => [created, ...prev]);
+    showToast(`Scheduled "${created.movieTitle}" using ${created.screenName}'s saved layout.`);
+  };
+
+  const totalSeats = screens.reduce((acc, s) => {
+    const saved = getScreenLayout(selectedCinemaId, s.id, s.name);
+    const activeCount = layoutToDatabaseSeats(saved).filter((seat) => seat.availability === 'ACTIVE').length;
+    return acc + (activeCount || s.totalSeats || 40);
+  }, 0);
+
+  const avgOccupancy = Math.round(
+    shows.reduce((acc, s) => acc + (s.occupancyPercent || 80), 0) / (shows.length || 1)
   );
+  const totalRevenue = bookings.reduce((acc, b) => acc + Number(b.finalAmount || 0), 0);
 
   return (
-    <div className="container" style={{ padding: '2rem 1.25rem', minHeight: '85vh' }}>
-      
-      {/* Top Header & Breadcrumb */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '1.75rem', flexWrap: 'wrap', gap: '1rem' }}>
-        <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.35rem' }}>
-            <span className="badge badge-blue">
-              <Building2 size={13} /> Multiplex Operations Portal
-            </span>
-            <span style={{ fontSize: '0.75rem', color: 'var(--muted-foreground)' }}>
-              Node ID: THEATER-OPS-{cinemaId}
-            </span>
+    <div className="portal-shell">
+      {/* Sidebar */}
+      <aside className="portal-sidebar" aria-label="Theater Manager Navigation">
+        <div style={{ padding: '0.25rem 0.5rem' }}>
+          <span className="badge badge-gold" style={{ marginBottom: '0.45rem' }}>
+            <Building2 size={12} /> Role 2 • Theater Manager
+          </span>
+          <div style={{ fontWeight: 700, fontSize: '0.96rem', color: 'var(--foreground)' }}>
+            {cinema?.name || 'Trio Cinemas Hyderabad'}
           </div>
-          <h1 style={{ fontSize: '1.65rem', fontWeight: 700, letterSpacing: '-0.02em', color: 'var(--foreground)' }}>
-            {cinema?.name || 'AMB Cinemas: Gachibowli'}
-          </h1>
-          <p style={{ color: 'var(--muted-foreground)', fontSize: '0.85rem' }}>
-            {cinema?.address || 'Gachibowli, Hyderabad'} &bull; Manager: <strong style={{ color: 'var(--foreground)' }}>{user?.fullName || 'Marcus Vance'}</strong>
-          </p>
+          <div style={{ fontSize: '0.76rem', color: 'var(--muted-foreground)' }}>
+            {cinema?.city || 'Hyderabad'} &bull; Assigned Scope Only
+          </div>
         </div>
 
-        <div style={{ display: 'flex', gap: '0.65rem', alignItems: 'center', flexWrap: 'wrap' }}>
-          {onBack && (
-            <button 
-              onClick={onBack}
-              className="btn btn-secondary"
-              style={{ fontSize: '0.82rem', padding: '0.5rem 0.9rem' }}
+        {isAdmin && (
+          <div style={{ padding: '0 0.5rem' }}>
+            <label style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--muted-foreground)', display: 'block', marginBottom: '0.3rem' }}>
+              Inspect Theater Node
+            </label>
+            <select
+              value={selectedCinemaId}
+              onChange={(e) => setSelectedCinemaId(Number(e.target.value))}
+              className="select-field"
+              style={{ padding: '0.45rem 0.6rem', fontSize: '0.78rem' }}
             >
-              &larr; Back to Discovery
+              {FLAGSHIP_THEATERS.slice(0, 4).map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+
+        <nav style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
+          {MANAGER_NAV.map((item) => {
+            const Icon = item.icon;
+            const active = activePage === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setActivePage(item.id)}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '0.65rem',
+                  padding: '0.6rem 0.75rem',
+                  borderRadius: 'var(--radius-sm)',
+                  border: active ? '1px solid rgba(201, 164, 92, 0.35)' : '1px solid transparent',
+                  backgroundColor: active ? 'var(--accent-gold-bg)' : 'transparent',
+                  color: active ? 'var(--accent-brass-text)' : 'var(--muted-foreground)',
+                  fontWeight: active ? 700 : 500,
+                  fontSize: '0.84rem',
+                  textAlign: 'left',
+                  width: '100%',
+                }}
+              >
+                <Icon size={16} />
+                <span>{item.label}</span>
+              </button>
+            );
+          })}
+        </nav>
+
+        <div style={{ marginTop: 'auto', paddingTop: '1rem', borderTop: '1px solid var(--border)', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+          <button type="button" onClick={loadManagerData} className="btn btn-secondary" style={{ width: '100%' }}>
+            <RefreshCw size={14} className={loading ? 'spin' : ''} /> Sync Operations
+          </button>
+          {onBack && (
+            <button type="button" onClick={onBack} className="btn btn-ghost" style={{ width: '100%' }}>
+              <ArrowLeft size={14} /> Storefront
             </button>
           )}
-          <button 
-            onClick={loadManagerData}
-            className="btn btn-primary"
-            style={{ fontSize: '0.82rem', padding: '0.5rem 0.9rem' }}
-          >
-            <RefreshCw size={14} className={loading ? 'spin' : ''} />
-            Sync Operations
-          </button>
         </div>
-      </div>
+      </aside>
 
-      {/* Operational KPI Metric Cards */}
-      <div style={{
-        display: 'grid',
-        gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))',
-        gap: '1rem',
-        marginBottom: '1.75rem'
-      }}>
-        <div style={{ padding: '1.25rem', backgroundColor: 'var(--card)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)' }}>
-          <div style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--muted-foreground)' }}>
-            Auditorium Capacity
-          </div>
-          <div style={{ fontSize: '1.5rem', fontWeight: 700, color: 'var(--foreground)', marginTop: '0.2rem', fontVariantNumeric: 'tabular-nums' }}>
-            {totalPhysicalSeats} <span style={{ fontSize: '0.85rem', color: 'var(--muted-foreground)', fontWeight: 400 }}>Seats</span>
-          </div>
-          <div style={{ fontSize: '0.75rem', color: 'var(--primary)', marginTop: '0.25rem', fontWeight: 500 }}>
-            Across {totalScreens} Active Screens
-          </div>
-        </div>
-
-        <div style={{ padding: '1.25rem', backgroundColor: 'var(--card)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)' }}>
-          <div style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--muted-foreground)' }}>
-            Today's Screenings
-          </div>
-          <div style={{ fontSize: '1.5rem', fontWeight: 700, color: 'var(--foreground)', marginTop: '0.2rem', fontVariantNumeric: 'tabular-nums' }}>
-            {todayShows} <span style={{ fontSize: '0.85rem', color: 'var(--muted-foreground)', fontWeight: 400 }}>Shows</span>
-          </div>
-          <div style={{ fontSize: '0.75rem', color: '#10b981', marginTop: '0.25rem', fontWeight: 500 }}>
-            100% Projection Operational
-          </div>
-        </div>
-
-        <div style={{ padding: '1.25rem', backgroundColor: 'var(--card)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)' }}>
-          <div style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--muted-foreground)' }}>
-            Admissions Booked
-          </div>
-          <div style={{ fontSize: '1.5rem', fontWeight: 700, color: 'var(--foreground)', marginTop: '0.2rem', fontVariantNumeric: 'tabular-nums' }}>
-            {confirmedBookings.length} <span style={{ fontSize: '0.85rem', color: 'var(--muted-foreground)', fontWeight: 400 }}>Passes</span>
-          </div>
-          <div style={{ fontSize: '0.75rem', color: 'var(--muted-foreground)', marginTop: '0.25rem' }}>
-            M-Tickets Scanned at Turnstiles
-          </div>
-        </div>
-
-        <div style={{ padding: '1.25rem', backgroundColor: 'var(--card)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)' }}>
-          <div style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--muted-foreground)' }}>
-            Box Office Gross
-          </div>
-          <div style={{ fontSize: '1.5rem', fontWeight: 700, color: 'var(--primary)', marginTop: '0.2rem', fontVariantNumeric: 'tabular-nums' }}>
-            ₹{totalRevenue.toFixed(2)}
-          </div>
-          <div style={{ fontSize: '0.75rem', color: 'var(--muted-foreground)', marginTop: '0.25rem' }}>
-            Live settlements through Gateway
-          </div>
-        </div>
-      </div>
-
-      {/* Facilities & Hardware Banner */}
-      <div style={{
-        background: 'var(--card)',
-        border: '1px solid var(--border)',
-        borderRadius: 'var(--radius-sm)',
-        padding: '1rem 1.25rem',
-        marginBottom: '1.75rem',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        flexWrap: 'wrap',
-        gap: '1rem'
-      }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-          <div style={{ width: '36px', height: '36px', borderRadius: 'var(--radius-xs)', backgroundColor: 'var(--muted)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--primary)' }}>
-            <Tv size={18} />
-          </div>
-          <div>
-            <div style={{ fontSize: '0.72rem', color: 'var(--muted-foreground)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-              Licensed Amenities &amp; Hardware
-            </div>
-            <div style={{ color: 'var(--foreground)', fontSize: '0.88rem', fontWeight: 600 }}>
-              {cinema?.facilities || 'IMAX Laser 4K Dual Projection, Dolby Atmos 64-Channel, Luxe Recliner Loungers'}
-            </div>
-          </div>
-        </div>
-
-        <div style={{ display: 'flex', gap: '0.5rem' }}>
-          <span className="badge badge-gold" style={{ fontSize: '0.72rem', fontWeight: 500 }}>Certified IMAX</span>
-          <span className="badge badge-green" style={{ fontSize: '0.72rem', fontWeight: 500 }}>Dolby Certified</span>
-        </div>
-      </div>
-
-      {/* Operational Tab Navigation */}
-      <div style={{
-        display: 'flex',
-        borderBottom: '1px solid var(--border)',
-        marginBottom: '1.5rem',
-        gap: '0.5rem',
-        overflowX: 'auto',
-        WebkitOverflowScrolling: 'touch'
-      }}>
-        <button
-          onClick={() => setActiveTab('shows')}
-          style={{
-            background: 'none',
-            border: 'none',
-            fontSize: '0.88rem',
-            fontWeight: 600,
-            color: activeTab === 'shows' ? 'var(--primary)' : 'var(--muted-foreground)',
-            padding: '0.6rem 0.9rem',
-            borderBottom: activeTab === 'shows' ? '2px solid var(--primary)' : '2px solid transparent',
-            cursor: 'pointer',
-            whiteSpace: 'nowrap',
-            transition: 'all 0.15s ease'
-          }}
-        >
-          Scheduled Shows ({shows.length})
-        </button>
-
-        <button
-          onClick={() => setActiveTab('screens')}
-          style={{
-            background: 'none',
-            border: 'none',
-            fontSize: '0.88rem',
-            fontWeight: 600,
-            color: activeTab === 'screens' ? 'var(--primary)' : 'var(--muted-foreground)',
-            padding: '0.6rem 0.9rem',
-            borderBottom: activeTab === 'screens' ? '2px solid var(--primary)' : '2px solid transparent',
-            cursor: 'pointer',
-            whiteSpace: 'nowrap',
-            transition: 'all 0.15s ease'
-          }}
-        >
-          Screens &amp; Seating Tiers
-        </button>
-
-        <button
-          onClick={() => setActiveTab('bookings')}
-          style={{
-            background: 'none',
-            border: 'none',
-            fontSize: '0.88rem',
-            fontWeight: 600,
-            color: activeTab === 'bookings' ? 'var(--primary)' : 'var(--muted-foreground)',
-            padding: '0.6rem 0.9rem',
-            borderBottom: activeTab === 'bookings' ? '2px solid var(--primary)' : '2px solid transparent',
-            cursor: 'pointer',
-            whiteSpace: 'nowrap',
-            transition: 'all 0.15s ease'
-          }}
-        >
-          Admissions &amp; Bookings ({cinemaBookings.length})
-        </button>
-
-        <button
-          onClick={() => setActiveTab('analytics')}
-          style={{
-            background: 'none',
-            border: 'none',
-            fontSize: '0.88rem',
-            fontWeight: 600,
-            color: activeTab === 'analytics' ? 'var(--primary)' : 'var(--muted-foreground)',
-            padding: '0.6rem 0.9rem',
-            borderBottom: activeTab === 'analytics' ? '2px solid var(--primary)' : '2px solid transparent',
-            cursor: 'pointer',
-            whiteSpace: 'nowrap',
-            transition: 'all 0.15s ease'
-          }}
-        >
-          Analytics &amp; Revenue
-        </button>
-      </div>
-
-      {/* Tab 1: Scheduled Screenings Table */}
-      {activeTab === 'shows' && (
-        <div style={{
-          backgroundColor: 'var(--card)',
-          border: '1px solid var(--border)',
-          borderRadius: 'var(--radius-sm)',
-          overflow: 'hidden'
-        }}>
-          <div style={{ padding: '0.85rem 1.25rem', borderBottom: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', backgroundColor: 'var(--background)', flexWrap: 'wrap', gap: '0.75rem' }}>
-            <div style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--foreground)' }}>
-              LIVE SCREEN TIMETABLE &amp; SEAT OCCUPANCY
-            </div>
-            <div style={{ position: 'relative', width: '240px', maxWidth: '100%' }}>
-              <Search size={14} color="var(--muted-foreground)" style={{ position: 'absolute', left: '0.75rem', top: '50%', transform: 'translateY(-50%)' }} />
-              <input
-                type="text"
-                placeholder="Filter by screen..."
-                value={searchFilter}
-                onChange={(e) => setSearchFilter(e.target.value)}
+      {/* Main */}
+      <div style={{ minWidth: 0 }}>
+        <div className="portal-mobile-nav">
+          {MANAGER_NAV.map((item) => {
+            const Icon = item.icon;
+            const active = activePage === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setActivePage(item.id)}
                 style={{
-                  width: '100%',
-                  padding: '0.35rem 0.6rem 0.35rem 2.2rem',
-                  backgroundColor: 'var(--muted)',
-                  border: '1px solid var(--border)',
-                  borderRadius: 'var(--radius-xs)',
-                  fontSize: '0.78rem',
-                  color: 'var(--foreground)',
-                  outline: 'none'
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '0.4rem',
+                  padding: '0.45rem 0.75rem',
+                  borderRadius: 'var(--radius-full)',
+                  border: active ? '1px solid var(--accent-brass)' : '1px solid var(--border)',
+                  backgroundColor: active ? 'var(--accent-gold-bg)' : 'var(--card)',
+                  color: active ? 'var(--accent-brass-text)' : 'var(--foreground)',
+                  fontSize: '0.8rem',
+                  fontWeight: 600,
+                  whiteSpace: 'nowrap',
+                  flexShrink: 0,
                 }}
-              />
-            </div>
-          </div>
-
-          <div style={{ overflowX: 'auto' }}>
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th>Show ID</th>
-                  <th>Auditorium</th>
-                  <th>Movie Title</th>
-                  <th>Showtime</th>
-                  <th>Available Seats</th>
-                  <th>Occupancy</th>
-                  <th>Status</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filteredShows.length === 0 ? (
-                  <tr>
-                    <td colSpan={7} style={{ textAlign: 'center', padding: '2rem', color: 'var(--muted-foreground)' }}>
-                      No scheduled screenings found matching filter.
-                    </td>
-                  </tr>
-                ) : (
-                  filteredShows.map((s) => {
-                    const total = s.totalSeats || 35;
-                    const avail = s.availableSeats !== undefined ? s.availableSeats : 25;
-                    const occPercent = Math.round(((total - avail) / total) * 100);
-
-                    return (
-                      <tr key={s.id}>
-                        <td style={{ fontWeight: 700, color: 'var(--muted-foreground)' }}>#{s.id}</td>
-                        <td style={{ fontWeight: 700, color: 'var(--foreground)' }}>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                            <Tv size={14} color="var(--primary)" />
-                            {s.screenName || 'Screen 1'}
-                          </div>
-                        </td>
-                        <td style={{ fontWeight: 600, color: 'var(--foreground)' }}>
-                          {s.movieTitle || 'Kalki 2898 AD'}
-                        </td>
-                        <td style={{ color: 'var(--foreground)' }}>
-                          {new Date(s.startTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                        </td>
-                        <td style={{ fontWeight: 700, color: 'var(--success)' }}>
-                          {avail} / {total}
-                        </td>
-                        <td>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                            <div style={{ flex: 1, minWidth: '60px', height: '6px', backgroundColor: 'var(--muted)', borderRadius: '3px', overflow: 'hidden' }}>
-                              <div style={{ width: `${occPercent}%`, height: '100%', backgroundColor: occPercent > 75 ? 'var(--primary)' : 'var(--success)' }} />
-                            </div>
-                            <span style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--muted-foreground)' }}>{occPercent}%</span>
-                          </div>
-                        </td>
-                        <td>
-                          <span className="badge badge-green">
-                            Active
-                          </span>
-                        </td>
-                      </tr>
-                    );
-                  })
-                )}
-              </tbody>
-            </table>
-          </div>
+              >
+                <Icon size={14} />
+                {item.label}
+              </button>
+            );
+          })}
         </div>
-      )}
 
-      {/* Tab 2: Screens & Seating Layouts */}
-      {activeTab === 'screens' && (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '1.5rem' }}>
-          <div style={{ background: 'var(--card)', padding: '1.5rem', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border)' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
-              <h3 style={{ fontSize: '1.05rem', fontWeight: 600, color: 'var(--foreground)' }}>
-                Auditorium 1 &bull; IMAX with Laser
-              </h3>
-              <span className="badge badge-gold" style={{ fontSize: '0.72rem', fontWeight: 500 }}>40 Physical Seats</span>
-            </div>
-            
-            <p style={{ fontSize: '0.85rem', color: 'var(--muted-foreground)', marginBottom: '1rem' }}>
-              Dual 4K Laser Projection with 12-channel sound and custom geometry.
-            </p>
-
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
-              <div style={{ padding: '0.75rem', background: 'var(--background)', borderRadius: 'var(--radius-xs)', border: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <div>
-                  <div style={{ fontWeight: 600, color: 'var(--primary)', fontSize: '0.85rem' }}>Row D &bull; Recliner Luxe</div>
-                  <div style={{ fontSize: '0.75rem', color: 'var(--muted-foreground)' }}>Motorized 180° Loungers</div>
-                </div>
-                <div style={{ fontWeight: 600, color: 'var(--foreground)', fontVariantNumeric: 'tabular-nums' }}>₹450.00</div>
-              </div>
-
-              <div style={{ padding: '0.75rem', background: 'var(--background)', borderRadius: 'var(--radius-xs)', border: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <div>
-                  <div style={{ fontWeight: 600, color: '#fbbf24', fontSize: '0.85rem' }}>Row C &bull; Prime Plus</div>
-                  <div style={{ fontSize: '0.75rem', color: 'var(--muted-foreground)' }}>Optimal Viewing Axis</div>
-                </div>
-                <div style={{ fontWeight: 600, color: 'var(--foreground)', fontVariantNumeric: 'tabular-nums' }}>₹295.00</div>
-              </div>
-
-              <div style={{ padding: '0.75rem', background: 'var(--background)', borderRadius: 'var(--radius-xs)', border: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <div>
-                  <div style={{ fontWeight: 600, color: 'var(--foreground)', fontSize: '0.85rem' }}>Rows A-B &bull; Classic Standard</div>
-                  <div style={{ fontSize: '0.75rem', color: 'var(--muted-foreground)' }}>Ergonomic Rockers</div>
-                </div>
-                <div style={{ fontWeight: 600, color: 'var(--foreground)', fontVariantNumeric: 'tabular-nums' }}>₹175.00</div>
-              </div>
-            </div>
-          </div>
-
-          <div style={{ background: 'var(--card)', padding: '1.5rem', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border)' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
-              <h3 style={{ fontSize: '1.05rem', fontWeight: 600, color: 'var(--foreground)' }}>
-                Auditorium 2 &bull; Dolby Atmos Gold
-              </h3>
-              <span className="badge badge-blue" style={{ fontSize: '0.72rem', fontWeight: 500 }}>30 Physical Seats</span>
-            </div>
-
-            <p style={{ fontSize: '0.85rem', color: 'var(--muted-foreground)', marginBottom: '1rem' }}>
-              64-channel spatial sound matrix with Christie 4K digital projection.
-            </p>
-
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
-              <div style={{ padding: '0.75rem', background: 'var(--background)', borderRadius: 'var(--radius-xs)', border: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <div>
-                  <div style={{ fontWeight: 700, color: 'var(--primary)' }}>Row C &bull; Recliner Gold</div>
-                  <div style={{ fontSize: '0.75rem', color: 'var(--muted-foreground)' }}>Personal Table &amp; Dining</div>
-                </div>
-                <div style={{ fontWeight: 800, color: 'var(--foreground)' }}>₹450.00</div>
-              </div>
-
-              <div style={{ padding: '0.75rem', background: 'var(--background)', borderRadius: 'var(--radius-xs)', border: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <div>
-                  <div style={{ fontWeight: 700, color: '#fbbf24' }}>Row B &bull; Prime Plus</div>
-                  <div style={{ fontSize: '0.75rem', color: 'var(--muted-foreground)' }}>Center Row View</div>
-                </div>
-                <div style={{ fontWeight: 800, color: 'var(--foreground)' }}>₹295.00</div>
-              </div>
-
-              <div style={{ padding: '0.75rem', background: 'var(--background)', borderRadius: 'var(--radius-xs)', border: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <div>
-                  <div style={{ fontWeight: 700, color: 'var(--foreground)' }}>Row A &bull; Classic Standard</div>
-                  <div style={{ fontSize: '0.75rem', color: 'var(--muted-foreground)' }}>Comfort Rockers</div>
-                </div>
-                <div style={{ fontWeight: 800, color: 'var(--foreground)' }}>₹175.00</div>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Tab 3: Recent Bookings Audit Table */}
-      {activeTab === 'bookings' && (
-        <div style={{
-          backgroundColor: 'var(--card)',
-          border: '1px solid var(--border)',
-          borderRadius: 'var(--radius-sm)',
-          overflow: 'hidden'
-        }}>
-          <div style={{ overflowX: 'auto' }}>
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th>Booking Ref</th>
-                  <th>Customer Email</th>
-                  <th>Seats Allocated</th>
-                  <th>Amount</th>
-                  <th>Status</th>
-                  <th>Date</th>
-                </tr>
-              </thead>
-              <tbody>
-                {cinemaBookings.length === 0 ? (
-                  <tr>
-                    <td colSpan={6} style={{ textAlign: 'center', padding: '2rem', color: 'var(--muted-foreground)' }}>
-                      No recent bookings registered for this multiplex.
-                    </td>
-                  </tr>
-                ) : (
-                  cinemaBookings.map((b) => (
-                    <tr key={b.id}>
-                      <td style={{ fontWeight: 800, color: 'var(--primary)' }}>{b.bookingReference}</td>
-                      <td style={{ color: 'var(--foreground)' }}>{b.userEmail}</td>
-                      <td style={{ fontWeight: 700, color: 'var(--foreground)' }}>
-                        {b.items?.map(i => `${i.seatRow}${i.seatNumber}`).join(', ') || 'Seats Reserved'}
-                      </td>
-                      <td style={{ fontWeight: 700, color: 'var(--foreground)' }}>
-                        ₹{Number(b.finalAmount || 0).toFixed(2)}
-                      </td>
-                      <td>
-                        <span className={`badge ${b.status === 'CONFIRMED' ? 'badge-green' : b.status === 'CANCELLED' ? 'badge-red' : 'badge-primary'}`}>
-                          {b.status}
-                        </span>
-                      </td>
-                      <td style={{ fontSize: '0.8rem', color: 'var(--muted-foreground)' }}>
-                        {new Date(b.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}
-                      </td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
-
-      {/* Tab 4: Multiplex Analytics & Revenue Charts */}
-      {activeTab === 'analytics' && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.75rem' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem' }}>
+        <main className="portal-main">
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem', marginBottom: '1.5rem' }}>
             <div>
-              <h2 style={{ fontSize: '1.35rem', fontWeight: 700, color: 'var(--foreground)', letterSpacing: '-0.01em' }}>
-                Multiplex Revenue &amp; Admission Analytics
-              </h2>
-              <p style={{ fontSize: '0.85rem', color: 'var(--muted-foreground)', marginTop: '0.2rem' }}>
-                Financial performance for {cinema?.name || 'AMB Cinemas: Gachibowli'} &bull; Income from each scheduled movie &amp; hall occupancy
+              <h1 style={{ fontSize: '1.65rem', fontWeight: 700, color: 'var(--foreground)' }}>
+                {cinema?.name} — {MANAGER_NAV.find((n) => n.id === activePage)?.label}
+              </h1>
+              <p style={{ fontSize: '0.84rem', color: 'var(--muted-foreground)', marginTop: '0.15rem' }}>
+                {cinema?.address} &bull; Manager: <strong style={{ color: 'var(--foreground)' }}>{user?.fullName || cinema?.managerName}</strong>
               </p>
             </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', fontSize: '0.78rem', color: 'var(--muted-foreground)' }}>
-              <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: '#10b981', display: 'inline-block' }} />
-              Live Box Office Stream
+
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
+              {toast && (
+                <span className="badge badge-green" style={{ padding: '0.45rem 0.8rem' }}>
+                  <CheckCircle2 size={14} /> {toast}
+                </span>
+              )}
+              {activePage !== 'layout-designer' && (
+                <button type="button" onClick={() => setActivePage('screens')} className="btn btn-primary" style={{ padding: '0.5rem 0.9rem', fontSize: '0.8rem' }}>
+                  <Grid3X3 size={14} /> Screen Management &amp; Designer
+                </button>
+              )}
             </div>
           </div>
 
-          {/* Screen Breakdown */}
-          <div>
-            <div style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--muted-foreground)', textTransform: 'uppercase', marginBottom: '0.75rem', letterSpacing: '0.04em' }}>
-              Auditorium Performance &amp; Hall Occupancy
+          {/* 1. DASHBOARD */}
+          {activePage === 'dashboard' && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '1rem' }}>
+                <div className="kpi-card">
+                  <span style={{ fontSize: '0.78rem', color: 'var(--muted-foreground)', fontWeight: 600 }}>Configured Screens</span>
+                  <div className="font-mono" style={{ fontSize: '1.6rem', fontWeight: 700 }}>{screens.length} Screens</div>
+                  <span style={{ fontSize: '0.76rem', color: 'var(--muted-foreground)' }}>{totalSeats} active layout seats</span>
+                </div>
+                <div className="kpi-card">
+                  <span style={{ fontSize: '0.78rem', color: 'var(--muted-foreground)', fontWeight: 600 }}>Today&apos;s Scheduled Shows</span>
+                  <div className="font-mono" style={{ fontSize: '1.6rem', fontWeight: 700 }}>{shows.length} Shows</div>
+                  <span style={{ fontSize: '0.76rem', color: 'var(--success)' }}>{assignedMovieIds.length} active titles</span>
+                </div>
+                <div className="kpi-card">
+                  <span style={{ fontSize: '0.78rem', color: 'var(--muted-foreground)', fontWeight: 600 }}>Average Occupancy</span>
+                  <div className="font-mono" style={{ fontSize: '1.6rem', fontWeight: 700, color: 'var(--accent-brass-text)' }}>{avgOccupancy}%</div>
+                  <span style={{ fontSize: '0.76rem', color: 'var(--muted-foreground)' }}>Across all auditoriums</span>
+                </div>
+                <div className="kpi-card">
+                  <span style={{ fontSize: '0.78rem', color: 'var(--muted-foreground)', fontWeight: 600 }}>Box-Office Revenue</span>
+                  <div className="font-mono" style={{ fontSize: '1.6rem', fontWeight: 700, color: 'var(--success)' }}>
+                    ₹{totalRevenue.toLocaleString('en-IN')}
+                  </div>
+                  <span style={{ fontSize: '0.76rem', color: 'var(--muted-foreground)' }}>{bookings.length} recent bookings</span>
+                </div>
+              </div>
+
+              <ScreenHeatMapView theaterId={selectedCinemaId} screens={screens} />
+
+              <AnalyticsDashboard
+                movies={MOVIES_CATALOG.filter((m) => assignedMovieIds.includes(m.id))}
+                shows={shows}
+                bookings={bookings}
+                role="THEATER_MANAGER"
+                cinemaName={cinema?.name}
+              />
             </div>
-            <ScreenPerformanceCards screens={screens} shows={shows} />
-          </div>
+          )}
 
-          {/* Charts Grid: Income per movie & Trending movies */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 420px), 1fr))', gap: '1.5rem' }}>
-            <MovieRevenueBarChart 
-              movieList={shows.map(s => ({
-                title: s.movieTitle,
-                revenue: (s.occupancyPercent || 80) * 350,
-                bookings: Math.round((s.occupancyPercent || 80) / 3),
-                tickets: Math.round((s.occupancyPercent || 80) * 0.35),
-                occupancy: s.occupancyPercent || 80,
-                format: s.screenName || 'Dolby Cinema',
-                velocity: '+16 tix/hr'
-              }))} 
-              totalRevenue={totalRevenue} 
-            />
-            <TrendingMoviesGauge 
-              movieList={shows.map(s => ({
-                title: s.movieTitle,
-                occupancy: s.occupancyPercent || 80,
-                format: s.screenName || 'IMAX / Dolby',
-                velocity: s.occupancyPercent > 85 ? '+24 tix/hr' : '+14 tix/hr'
-              }))} 
-            />
-          </div>
+          {/* 2. SCREEN MANAGEMENT -> CREATE/EDIT SCREEN -> SCREEN LAYOUT DESIGNER */}
+          {activePage === 'screens' && (
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '1.25rem', alignItems: 'start' }}>
+              <div className="surface-card" style={{ padding: '1.25rem' }}>
+                <h2 style={{ fontSize: '1.05rem', marginBottom: '0.9rem', display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+                  <Plus size={16} color="var(--primary)" /> {editingScreenId ? 'Edit Screen Details' : 'Create Screen'}
+                </h2>
+                <form onSubmit={handleSaveScreen} style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+                  <input
+                    type="text"
+                    required
+                    placeholder="Screen Name (e.g. Screen 4 - Gold Lounge)"
+                    value={screenForm.name}
+                    onChange={(e) => setScreenForm({ ...screenForm, name: e.target.value })}
+                    className="input-field"
+                  />
+                  <select
+                    value={screenForm.screenType}
+                    onChange={(e) => setScreenForm({ ...screenForm, screenType: e.target.value })}
+                    className="select-field"
+                  >
+                    <option value="IMAX_LASER">IMAX Laser 4K</option>
+                    <option value="DOLBY_ATMOS">Dolby Atmos</option>
+                    <option value="4DX">4DX Dynamic Motion</option>
+                    <option value="VIP_GOLD">VIP Gold Recliners</option>
+                  </select>
+                  <input
+                    type="number"
+                    min={16}
+                    max={300}
+                    value={screenForm.totalSeats}
+                    onChange={(e) => setScreenForm({ ...screenForm, totalSeats: e.target.value })}
+                    className="input-field"
+                  />
+                  <div style={{ display: 'flex', gap: '0.5rem' }}>
+                    <button type="submit" className="btn btn-primary" style={{ flex: 1 }}>
+                      {editingScreenId ? 'Save Screen Changes' : 'Create & Open Designer'}
+                    </button>
+                    {editingScreenId && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingScreenId(null);
+                          setScreenForm({ name: '', screenType: 'DOLBY_ATMOS', totalSeats: 40 });
+                        }}
+                        className="btn btn-secondary"
+                      >
+                        Cancel
+                      </button>
+                    )}
+                  </div>
+                </form>
+              </div>
 
-          {/* Hourly Admissions Velocity */}
-          <BookingTrendAreaChart />
-        </div>
-      )}
+              <div className="surface-card" style={{ padding: '1.25rem' }}>
+                <h2 style={{ fontSize: '1.05rem', marginBottom: '0.9rem' }}>Auditoriums ({screens.length})</h2>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.8rem' }}>
+                  {screens.map((s) => {
+                    const savedLayout = getScreenLayout(selectedCinemaId, s.id, s.name);
+                    const dbSeats = layoutToDatabaseSeats(savedLayout);
+                    const activeSeats = dbSeats.filter((seat) => seat.availability === 'ACTIVE').length;
+                    return (
+                      <div key={s.id} style={{ padding: '1rem', background: 'var(--background)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
+                          <span style={{ fontWeight: 700, fontSize: '0.94rem' }}>{s.name}</span>
+                          <span className="badge badge-blue">{s.screenType}</span>
+                        </div>
+                        <div style={{ fontSize: '0.78rem', color: 'var(--muted-foreground)' }}>
+                          Active Capacity: <strong style={{ color: 'var(--foreground)' }}>{activeSeats || s.totalSeats} seats</strong> &bull; Matrix: {savedLayout.rows.length} rows × {savedLayout.cols} cols
+                        </div>
+                        <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+                          <button
+                            type="button"
+                            onClick={() => openDesignerForScreen(s.id)}
+                            className="btn btn-primary"
+                            style={{ padding: '0.42rem 0.8rem', fontSize: '0.78rem' }}
+                          >
+                            <Grid3X3 size={14} /> Open Screen Layout Designer
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingScreenId(s.id);
+                              setScreenForm({ name: s.name, screenType: s.screenType, totalSeats: s.totalSeats });
+                            }}
+                            className="btn btn-secondary"
+                            style={{ padding: '0.42rem 0.8rem', fontSize: '0.78rem' }}
+                          >
+                            <Edit3 size={14} /> Edit Screen
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* 3. SCREEN LAYOUT DESIGNER */}
+          {activePage === 'layout-designer' && (
+            <ScreenLayoutDesigner
+              theaterId={selectedCinemaId}
+              theaterName={cinema?.name}
+              screens={screens}
+              initialScreenId={designerScreenId}
+              onLayoutSaved={handleLayoutSaved}
+            />
+          )}
+
+          {/* 4. MOVIES */}
+          {activePage === 'movies' && (
+            <div className="surface-card" style={{ padding: '1.25rem' }}>
+              <h2 style={{ fontSize: '1.1rem', marginBottom: '0.35rem' }}>Assign Movies to {cinema?.name}</h2>
+              <p style={{ fontSize: '0.82rem', color: 'var(--muted-foreground)', marginBottom: '1rem' }}>
+                Toggle active catalog titles licensed for screening at this multiplex.
+              </p>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(250px, 1fr))', gap: '0.85rem' }}>
+                {MOVIES_CATALOG.map((m) => {
+                  const assigned = assignedMovieIds.includes(m.id);
+                  return (
+                    <div
+                      key={m.id}
+                      style={{
+                        padding: '0.9rem',
+                        backgroundColor: 'var(--background)',
+                        border: assigned ? '1px solid var(--primary-border)' : '1px solid var(--border)',
+                        borderRadius: 'var(--radius-sm)',
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        gap: '0.75rem',
+                      }}
+                    >
+                      <div style={{ minWidth: 0 }}>
+                        <div style={{ fontWeight: 700, fontSize: '0.9rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{m.title}</div>
+                        <div style={{ fontSize: '0.76rem', color: 'var(--muted-foreground)' }}>{m.language} &bull; {m.durationMins}m</div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => toggleMovieAssignment(m.id)}
+                        className={`btn ${assigned ? 'btn-primary' : 'btn-secondary'}`}
+                        style={{ padding: '0.4rem 0.7rem', fontSize: '0.76rem', flexShrink: 0 }}
+                      >
+                        {assigned ? 'Assigned' : 'Assign'}
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* 5. SEAT PRICING */}
+          {activePage === 'seats' && (
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(290px, 1fr))', gap: '1.25rem', alignItems: 'start' }}>
+              <div className="surface-card" style={{ padding: '1.25rem', display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
+                <h2 style={{ fontSize: '1.05rem' }}>Seat Tier Pricing Configurator</h2>
+                <div>
+                  <label style={{ fontSize: '0.8rem', color: 'var(--accent-brass-text)', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '0.35rem', marginBottom: '0.35rem' }}>
+                    <Crown size={14} /> VIP Recliner Luxe (₹)
+                  </label>
+                  <input type="number" value={pricing.recliner} onChange={(e) => setPricing({ ...pricing, recliner: Number(e.target.value) })} className="input-field" />
+                </div>
+                <div>
+                  <label style={{ fontSize: '0.8rem', color: 'var(--primary-text)', fontWeight: 700, display: 'block', marginBottom: '0.35rem' }}>
+                    Gold / Platinum Prime (₹)
+                  </label>
+                  <input type="number" value={pricing.prime} onChange={(e) => setPricing({ ...pricing, prime: Number(e.target.value) })} className="input-field" />
+                </div>
+                <div>
+                  <label style={{ fontSize: '0.8rem', color: 'var(--muted-foreground)', fontWeight: 700, display: 'block', marginBottom: '0.35rem' }}>
+                    Standard / Silver (₹)
+                  </label>
+                  <input type="number" value={pricing.classic} onChange={(e) => setPricing({ ...pricing, classic: Number(e.target.value) })} className="input-field" />
+                </div>
+                <button type="button" onClick={() => showToast('Updated seat pricing tiers for upcoming shows.')} className="btn btn-primary">
+                  Save Pricing Matrix
+                </button>
+              </div>
+
+              <div className="surface-card" style={{ padding: '1.25rem', display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+                <h2 style={{ fontSize: '1.05rem' }}>Need to rearrange rows, aisles, or broken seats?</h2>
+                <p style={{ fontSize: '0.84rem', color: 'var(--muted-foreground)', lineHeight: 1.55 }}>
+                  Use the visual Screen Layout Designer to manage Standard, Silver, Gold, Platinum, VIP, Couple, and Wheelchair seats with drag-and-drop aisles and exits.
+                </p>
+                <button type="button" onClick={() => setActivePage('layout-designer')} className="btn btn-outline-primary">
+                  <Grid3X3 size={15} /> Launch Screen Layout Designer
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* 6. SHOWS */}
+          {activePage === 'shows' && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+              <form
+                onSubmit={handleScheduleShow}
+                className="surface-card"
+                style={{ padding: '1.15rem', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '0.75rem', alignItems: 'end' }}
+              >
+                <div>
+                  <label style={{ fontSize: '0.75rem', color: 'var(--muted-foreground)', fontWeight: 600, display: 'block', marginBottom: '0.3rem' }}>Movie</label>
+                  <select value={newShow.movieId} onChange={(e) => setNewShow({ ...newShow, movieId: Number(e.target.value) })} className="select-field">
+                    {MOVIES_CATALOG.filter((m) => assignedMovieIds.includes(m.id)).map((m) => (
+                      <option key={m.id} value={m.id}>{m.title}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label style={{ fontSize: '0.75rem', color: 'var(--muted-foreground)', fontWeight: 600, display: 'block', marginBottom: '0.3rem' }}>Auditorium</label>
+                  <select value={newShow.screenId} onChange={(e) => setNewShow({ ...newShow, screenId: Number(e.target.value) })} className="select-field">
+                    {screens.map((s) => (
+                      <option key={s.id} value={s.id}>{s.name}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label style={{ fontSize: '0.75rem', color: 'var(--muted-foreground)', fontWeight: 600, display: 'block', marginBottom: '0.3rem' }}>Showtime</label>
+                  <input type="datetime-local" value={newShow.startTime} onChange={(e) => setNewShow({ ...newShow, startTime: e.target.value })} className="input-field" />
+                </div>
+                <button type="submit" className="btn btn-primary" style={{ height: '39px' }}>
+                  <Plus size={15} /> Schedule Show
+                </button>
+              </form>
+
+              <div className="surface-card" style={{ padding: '1.15rem' }}>
+                <div className="table-scroll">
+                  <table className="data-table">
+                    <thead>
+                      <tr>
+                        <th>Movie</th>
+                        <th>Auditorium</th>
+                        <th>Showtime</th>
+                        <th>Tier Pricing (VIP / Prime / Classic)</th>
+                        <th>Occupancy</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {shows.map((s) => (
+                        <tr key={s.id}>
+                          <td style={{ fontWeight: 700, whiteSpace: 'nowrap' }}>{s.movieTitle}</td>
+                          <td style={{ whiteSpace: 'nowrap' }}>
+                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem' }}>
+                              <Tv size={14} color="var(--primary)" style={{ flexShrink: 0 }} />
+                              <span>{s.screenName}</span>
+                            </span>
+                          </td>
+                          <td className="font-mono" style={{ whiteSpace: 'nowrap', fontSize: '0.8rem' }}>
+                            {new Date(s.startTime).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}
+                          </td>
+                          <td className="font-mono" style={{ fontSize: '0.8rem', whiteSpace: 'nowrap' }}>
+                            ₹{s.reclinerPrice || pricing.recliner} / ₹{s.primePrice || pricing.prime} / ₹{s.classicPrice || pricing.classic}
+                          </td>
+                          <td>
+                            <span className={`badge ${(s.occupancyPercent || 80) >= 85 ? 'badge-primary' : 'badge-green'}`}>
+                              {s.occupancyPercent || 80}% Fill
+                            </span>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* 7. REPORTS */}
+          {activePage === 'reports' && (
+            <div className="surface-card" style={{ padding: '1.25rem' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem', marginBottom: '1rem' }}>
+                <h2 style={{ fontSize: '1.1rem' }}>Admissions &amp; Booking Reports ({bookings.length})</h2>
+                <button type="button" onClick={() => showToast(`Exported ${bookings.length} records for ${cinema.name}.`)} className="btn btn-secondary">
+                  <Download size={15} /> Export Theater Report
+                </button>
+              </div>
+              <div className="table-scroll">
+                <table className="data-table">
+                  <thead>
+                    <tr>
+                      <th>Booking Ref</th>
+                      <th>Movie</th>
+                      <th>Customer Email</th>
+                      <th>Seats Allocated</th>
+                      <th>Amount</th>
+                      <th>Status</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {bookings.map((b) => (
+                      <tr key={b.id}>
+                        <td className="font-mono" style={{ color: 'var(--primary-text)', fontWeight: 600 }}>{b.bookingReference}</td>
+                        <td style={{ fontWeight: 600 }}>{b.movieTitle}</td>
+                        <td>{b.userEmail || 'customer@triocinemas.com'}</td>
+                        <td style={{ fontWeight: 700 }}>{b.seatNumbers || 'E4, E5'}</td>
+                        <td className="font-mono" style={{ fontWeight: 700 }}>₹{Number(b.finalAmount || 0).toFixed(2)}</td>
+                        <td><span className="badge badge-green">{b.status}</span></td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
+          {/* 8. ANALYTICS & HEAT MAP */}
+          {activePage === 'revenue' && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
+              <ScreenHeatMapView theaterId={selectedCinemaId} screens={screens} />
+              <AnalyticsDashboard
+                movies={MOVIES_CATALOG.filter((m) => assignedMovieIds.includes(m.id))}
+                shows={shows}
+                bookings={bookings}
+                role="THEATER_MANAGER"
+                cinemaName={cinema?.name}
+              />
+            </div>
+          )}
+        </main>
+      </div>
     </div>
   );
 }

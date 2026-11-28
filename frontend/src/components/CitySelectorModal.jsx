@@ -1,153 +1,152 @@
 import React, { useState } from 'react';
-import { X, Search, MapPin, Check } from 'lucide-react';
-
-export const INDIAN_CITIES = [
-  { name: 'Hyderabad', state: 'Telangana', icon: '🏛️', popular: true },
-  { name: 'Bengaluru', state: 'Karnataka', icon: '🌳', popular: true },
-  { name: 'Mumbai', state: 'Maharashtra', icon: '🌊', popular: true },
-  { name: 'Delhi-NCR', state: 'National Capital', icon: '🏰', popular: true },
-  { name: 'Chennai', state: 'Tamil Nadu', icon: '🏖️', popular: true },
-  { name: 'Vijayawada', state: 'Andhra Pradesh', icon: '🛕', popular: true },
-  { name: 'Visakhapatnam', state: 'Andhra Pradesh', icon: '⚓', popular: true },
-  { name: 'Kolkata', state: 'West Bengal', icon: '🌉', popular: false },
-  { name: 'Kochi', state: 'Kerala', icon: '🌴', popular: false },
-  { name: 'Pune', state: 'Maharashtra', icon: '🎓', popular: false }
-];
+import { X, MapPin, Search, CheckCircle2, Navigation } from 'lucide-react';
 
 export default function CitySelectorModal({ currentCity, onSelectCity, onClose }) {
   const [search, setSearch] = useState('');
 
-  const filteredCities = INDIAN_CITIES.filter((c) =>
-    c.name.toLowerCase().includes(search.toLowerCase()) ||
-    c.state.toLowerCase().includes(search.toLowerCase())
-  );
+  const popularCities = [
+    { name: 'Hyderabad', label: 'Flagship Hub • 12 Screens' },
+    { name: 'Vijayawada', label: 'MG Road • 6 Screens' },
+    { name: 'Guntur', label: 'Lakshmipuram • 5 Screens' },
+    { name: 'Visakhapatnam', label: 'Beach Road • 6 Screens' },
+    { name: 'Bengaluru', label: 'Koramangala • 8 Screens' },
+    { name: 'Mumbai', label: 'Lower Parel • 8 Screens' },
+    { name: 'Chennai', label: 'Express Ave • 6 Screens' },
+    { name: 'Delhi-NCR', label: 'Saket • 7 Screens' },
+  ];
 
-  const handleSelect = (cityName) => {
-    localStorage.setItem('trio_city', cityName);
+  const otherCities = [
+    'Tirupati', 'Warangal', 'Rajahmundry', 'Kakinada', 'Nellore',
+    'Kurnool', 'Pune', 'Kolkata', 'Kochi', 'Ahmedabad', 'Chandigarh', 'Jaipur',
+  ];
+
+  const q = search.trim().toLowerCase();
+  const filteredPopular = popularCities.filter((c) => c.name.toLowerCase().includes(q));
+  const filteredOther = otherCities.filter((c) => c.toLowerCase().includes(q));
+
+  const choose = (cityName) => {
     onSelectCity(cityName);
     onClose();
   };
 
   return (
-    <div className="modal-overlay" onClick={onClose} style={{ zIndex: 1000, overflowY: 'auto', padding: '1.5rem 1rem' }}>
-      <div 
-        className="modal-content" 
+    <div className="modal-overlay" onClick={onClose}>
+      <div
+        className="modal-content modal-flex-shell"
         onClick={(e) => e.stopPropagation()}
-        style={{
-          maxWidth: '640px',
-          width: '100%',
-          padding: '1.75rem',
-          backgroundColor: 'var(--card)',
-          border: '1px solid var(--border)',
-          borderRadius: 'var(--radius-md)',
-          boxShadow: 'var(--shadow-xl)',
-          margin: 'auto'
-        }}
+        style={{ maxWidth: '640px' }}
       >
-        {/* Header */}
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem' }}>
-          <div>
-            <h3 style={{ fontFamily: 'var(--font-display)', fontSize: '1.6rem', letterSpacing: '0.03em', color: 'var(--foreground)' }}>
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            padding: '1.25rem 1.5rem',
+            borderBottom: '1px solid var(--border)',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
+            <MapPin size={20} color="var(--primary)" />
+            <h2 className="font-display" style={{ fontSize: '1.65rem', color: 'var(--foreground)' }}>
               SELECT YOUR CITY
-            </h3>
-            <p style={{ color: 'var(--muted-foreground)', fontSize: '0.85rem' }}>
-              Discover movies, cinemas, and showtimes available near you
-            </p>
+            </h2>
           </div>
-          <button 
+          <button
+            type="button"
             onClick={onClose}
-            aria-label="Close City Selector"
-            style={{ background: 'var(--muted)', border: '1px solid var(--border)', borderRadius: 'var(--radius-xs)', color: 'var(--foreground)', cursor: 'pointer', padding: '0.3rem', display: 'flex' }}
+            aria-label="Close city selector"
+            className="btn btn-secondary"
+            style={{ padding: '0.4rem' }}
           >
             <X size={18} />
           </button>
         </div>
 
-        {/* Search Input */}
-        <div style={{ position: 'relative', marginBottom: '1.5rem' }}>
-          <Search size={18} color="var(--muted-foreground)" style={{ position: 'absolute', left: '1rem', top: '50%', transform: 'translateY(-50%)' }} />
-          <input
-            type="text"
-            placeholder="Search for your city..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            style={{
-              width: '100%',
-              padding: '0.75rem 1rem 0.75rem 2.6rem',
-              backgroundColor: 'var(--background)',
-              border: '1px solid var(--border)',
-              borderRadius: 'var(--radius-xs)',
-              color: 'var(--foreground)',
-              fontSize: '0.9rem',
-              outline: 'none'
-            }}
-          />
-        </div>
+        <div className="modal-flex-body" style={{ padding: '1.25rem 1.5rem', display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+          <div style={{ position: 'relative' }}>
+            <Search
+              size={16}
+              color="var(--muted-foreground)"
+              style={{ position: 'absolute', left: '0.9rem', top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }}
+            />
+            <input
+              type="text"
+              placeholder="Search Hyderabad, Vijayawada, Guntur, Visakhapatnam..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="input-field"
+              style={{ paddingLeft: '2.45rem' }}
+            />
+          </div>
 
-        {/* Popular Cities */}
-        <div style={{ marginBottom: '1.5rem' }}>
-          <div style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--muted-foreground)', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: '0.85rem' }}>
-            POPULAR CITIES
-          </div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(110px, 1fr))', gap: '0.65rem' }}>
-            {INDIAN_CITIES.filter(c => c.popular).map((city) => {
-              const isSelected = currentCity === city.name;
-              return (
-                <div
-                  key={city.name}
-                  onClick={() => handleSelect(city.name)}
-                  style={{
-                    padding: '0.75rem 0.5rem',
-                    textAlign: 'center',
-                    borderRadius: 'var(--radius-xs)',
-                    border: isSelected ? '1.5px solid var(--primary)' : '1px solid var(--border)',
-                    background: isSelected ? 'var(--primary-light)' : 'var(--background)',
-                    color: isSelected ? 'var(--primary)' : 'var(--foreground)',
-                    cursor: 'pointer',
-                    transition: 'all var(--transition-fast)',
-                    boxShadow: isSelected ? '0 2px 8px var(--primary-glow)' : 'none'
-                  }}
-                  onMouseEnter={(e) => {
-                    if (!isSelected) e.currentTarget.style.borderColor = 'var(--primary)';
-                  }}
-                  onMouseLeave={(e) => {
-                    if (!isSelected) e.currentTarget.style.borderColor = 'var(--border)';
-                  }}
-                >
-                  <div style={{ fontSize: '1.4rem', marginBottom: '0.2rem' }}>{city.icon}</div>
-                  <div style={{ fontSize: '0.82rem', fontWeight: 700 }}>{city.name}</div>
-                  <div style={{ fontSize: '0.68rem', color: 'var(--muted-foreground)' }}>{city.state}</div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
+          {filteredPopular.length > 0 && (
+            <div>
+              <div style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--muted-foreground)', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: '0.65rem', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+                <Navigation size={13} color="var(--primary)" /> Flagship Trio Cinemas Cities
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(175px, 1fr))', gap: '0.65rem' }}>
+                {filteredPopular.map((city) => {
+                  const active = currentCity === city.name;
+                  return (
+                    <button
+                      key={city.name}
+                      type="button"
+                      onClick={() => choose(city.name)}
+                      style={{
+                        padding: '0.75rem 0.85rem',
+                        borderRadius: 'var(--radius-sm)',
+                        border: active ? '1px solid var(--primary)' : '1px solid var(--border)',
+                        backgroundColor: active ? 'var(--primary-light)' : 'var(--muted)',
+                        textAlign: 'left',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: '0.2rem',
+                      }}
+                    >
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.4rem' }}>
+                        <span style={{ fontWeight: 700, fontSize: '0.88rem', color: active ? 'var(--primary-text)' : 'var(--foreground)' }}>
+                          {city.name}
+                        </span>
+                        {active && <CheckCircle2 size={14} color="var(--primary)" />}
+                      </div>
+                      <span style={{ fontSize: '0.75rem', color: 'var(--muted-foreground)' }}>{city.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
 
-        {/* All / Search Filtered Cities */}
-        <div>
-          <div style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--muted-foreground)', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: '0.65rem' }}>
-            OTHER CITIES
-          </div>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
-            {filteredCities.map((city) => (
-              <button
-                key={city.name}
-                onClick={() => handleSelect(city.name)}
-                style={{
-                  padding: '0.4rem 0.75rem',
-                  borderRadius: 'var(--radius-xs)',
-                  border: currentCity === city.name ? '1px solid var(--primary)' : '1px solid var(--border)',
-                  background: currentCity === city.name ? 'var(--primary-light)' : 'var(--background)',
-                  color: currentCity === city.name ? 'var(--primary)' : 'var(--foreground)',
-                  fontSize: '0.82rem',
-                  fontWeight: 600,
-                  cursor: 'pointer'
-                }}
-              >
-                {city.name}
-              </button>
-            ))}
-          </div>
+          {filteredOther.length > 0 && (
+            <div>
+              <div style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--muted-foreground)', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: '0.65rem' }}>
+                Other Cities
+              </div>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.45rem' }}>
+                {filteredOther.map((city) => {
+                  const active = currentCity === city;
+                  return (
+                    <button
+                      key={city}
+                      type="button"
+                      onClick={() => choose(city)}
+                      style={{
+                        padding: '0.4rem 0.8rem',
+                        borderRadius: 'var(--radius-full)',
+                        border: active ? '1px solid var(--primary)' : '1px solid var(--border)',
+                        backgroundColor: active ? 'var(--primary-light)' : 'var(--muted)',
+                        color: active ? 'var(--primary-text)' : 'var(--foreground)',
+                        fontSize: '0.8125rem',
+                        fontWeight: 600,
+                      }}
+                    >
+                      {city}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
         </div>
       </div>
     </div>

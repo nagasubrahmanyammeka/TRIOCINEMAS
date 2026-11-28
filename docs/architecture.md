@@ -1,29 +1,32 @@
 # Trio Cinemas — Architecture & High-Concurrency System Design
 
-**Project ID:** PS003  
-**Title:** High-Concurrency Entertainment Ticketing & Seat Allocation Engine
+**Platform:** Trio Cinemas — *Experience Movies, Seamlessly.*
 
 ---
 
 ## 1. Executive Summary
 
-**Trio Cinemas** is an enterprise-grade entertainment ticketing platform designed to handle massive, concurrent customer spikes during blockbuster movie releases while strictly guaranteeing zero double-bookings.
+**Trio Cinemas** is a multi-theater commercial cinema ticketing and operations platform built to handle extreme concurrency spikes during blockbuster opening releases while strictly guaranteeing zero double-bookings.
 
-The architecture decouples the customer-facing digital storefront from domain microservices using **Spring Cloud Gateway**, **Netflix Eureka Service Discovery**, and a centralized **PostgreSQL** relational engine with pessimistic row-level locking.
+The architecture decouples the React 19 storefront and role portals from Spring Boot domain microservices behind **Spring Cloud Gateway**, **Netflix Eureka Service Discovery**, and **PostgreSQL** row-level pessimistic locking.
 
 ```mermaid
 graph TD
-    Client["React + Vite Client (Port 5173)"] -->|HTTP / REST| Gateway["Spring Cloud Gateway (Port 8080)"]
-    Gateway -->|Discovery lb://| Eureka["Netflix Eureka Server (Port 8761)"]
-    Gateway -->|JWT Validation & Headers| UserSvc["User Service (Port 8081)"]
-    Gateway -->|Browse / Search| MovieSvc["Movie Service (Port 8082)"]
-    Gateway -->|Theaters & Shows| ShowSvc["Show Service (Port 8083)"]
-    Gateway -->|Seat Holds & Bookings| BookingSvc["Booking Service (Port 8084)"]
+    Client["React 19 + Vite Client (:5173)"] -->|HTTP / REST + JWT| Gateway["Spring Cloud Gateway (:8080)"]
+    Gateway -->|Discovery lb://| Eureka["Netflix Eureka Server (:8761)"]
+    Gateway -->|JWT & RBAC Headers| UserSvc["User Service (:8081)"]
+    Gateway -->|Browse / Search / CRUD| MovieSvc["Movie Service (:8082)"]
+    Gateway -->|Theaters, Screens & Shows| ShowSvc["Show Service (:8083)"]
+    Gateway -->|Seat Holds & Bookings| BookingSvc["Booking Service (:8084)"]
 
-    UserSvc -->|JDBC| DB[("PostgreSQL 18 DB (triocinemas)")]
+    UserSvc -->|JDBC| DB[("PostgreSQL (triocinemas)")]
     MovieSvc -->|JDBC| DB
     ShowSvc -->|JDBC| DB
-    BookingSvc -->|Pessimistic Row Lock| DB
+    BookingSvc -->|SELECT ... FOR UPDATE| DB
+
+    BookingSvc -.->|Future Event Bus| NotifySvc["Notification Service (:8085)"]
+    BookingSvc -.->|Future PSP Adapter| PaySvc["Payment Service (:8087)"]
+    MovieSvc -.->|Future Personalization| RecSvc["Recommendation Service (:8086)"]
 ```
 
 ---
@@ -33,86 +36,36 @@ graph TD
 | Microservice | Port | Primary Responsibilities | Concurrency & Security Role |
 | :--- | :--- | :--- | :--- |
 | **Eureka Server** | `8761` | Service registration & heartbeat discovery | Dynamic route discovery |
-| **API Gateway** | `8080` | Reverse proxy, global CORS, request routing | Centralized JWT verification & header enrichment |
-| **User Service** | `8081` | Customer registration, login, profile, RBAC | BCrypt password hashing, signed JWT token generation |
-| **Movie Service** | `8082` | Movie catalogue, genre/language filter, search | Public browsing + Admin write protection |
-| **Show Service** | `8083` | Cinema, Screen layout, Show schedules | Overlap conflict prevention & seat inventory mapping |
-| **Booking Service** | `8084` | Atomic seat holds, payment confirmation | Row-level locking (`FOR UPDATE`), idempotency |
+| **API Gateway** | `8080` | Reverse proxy, global CORS, request routing | Centralized JWT verification & `X-User-*` enrichment |
+| **User Service** | `8081` | Registration, login, profile, RBAC, manager assignments | BCrypt hashing, signed JWT generation |
+| **Movie Service** | `8082` | Film catalogue, genre/language filter, search | Public browsing + Admin write protection |
+| **Show Service** | `8083` | Cinemas, screens, seat tiers, show schedules | Overlap conflict prevention & seat inventory mapping |
+| **Booking Service** | `8084` | Atomic seat holds, checkout, M-Tickets, cancellations | Row-level locking (`FOR UPDATE`), idempotency keys |
+| **Notification Service** *(Planned)* | `8085` | Email/SMS/WhatsApp M-Ticket alerts | Async event consumer |
+| **Recommendation Service** *(Planned)* | `8086` | City/language/format personalization | Read-only catalog enrichment |
+| **Payment Service** *(Planned)* | `8087` | Razorpay/Stripe webhooks & refunds | Idempotent settlement reconciliation |
 
 ---
 
-## 3. High-Concurrency Seat Allocation Engine (Core Requirement)
-
-### The Double-Booking Prevention Problem
-During flash sales (e.g., premier weekend of *Dune: Part Two*), hundreds of customers click the exact same seat simultaneously. In-memory locks, single JVM `synchronized` blocks, or frontend button disabling are ineffective in distributed systems.
-
-### Our Solution: Relational Row-Level Pessimistic Locking
-Trio Cinemas implements row-level locking directly in the PostgreSQL transactional engine:
+## 3. High-Concurrency Seat Allocation Engine
 
 ```sql
-SELECT * FROM show_seat_inventory 
-WHERE show_id = :showId AND seat_id IN (:seatIds) 
-ORDER BY id ASC 
+SELECT * FROM show_seat_inventory
+WHERE show_id = :showId AND seat_id IN (:seatIds)
+ORDER BY id ASC
 FOR UPDATE;
 ```
 
 1. **Transaction Isolation:** `READ_COMMITTED` with explicit pessimistic write locking (`LockModeType.PESSIMISTIC_WRITE`).
-2. **Deterministic Locking Order:** All seats in multi-seat requests are locked in consistent order (`ORDER BY s.id ASC`) to prevent database deadlocks.
-3. **Atomic Multi-Seat Validation:** If even one seat in a 4-seat reservation is held or booked, the entire transaction rolls back immediately and returns HTTP `409 Conflict`.
-4. **Temporary Hold Expiration:** A configurable 5-minute hold token (`hold_token`) is set. Scheduled workers release expired holds without affecting confirmed bookings.
-5. **Database Constraint:** An enforced database unique constraint `uq_show_seat UNIQUE (show_id, seat_id)` serves as the final barrier against duplicate allocation.
-
-```mermaid
-sequenceDiagram
-    autonumber
-    actor Customer A
-    actor Customer B
-    participant Gateway
-    participant BookingService
-    participant PostgreSQL
-
-    Customer A->>Gateway: POST /api/bookings/holds [Seat 10]
-    Customer B->>Gateway: POST /api/bookings/holds [Seat 10]
-    Gateway->>BookingService: holdSeats(Seat 10) (Thread 1)
-    Gateway->>BookingService: holdSeats(Seat 10) (Thread 2)
-    BookingService->>PostgreSQL: BEGIN TRANSACTION & SELECT ... FOR UPDATE (Thread 1)
-    Note over PostgreSQL: Row 10 locked by Thread 1
-    BookingService->>PostgreSQL: SELECT ... FOR UPDATE (Thread 2 blocks waiting for lock)
-    BookingService->>PostgreSQL: UPDATE status='HELD', hold_token=UUID
-    BookingService->>PostgreSQL: COMMIT (Thread 1)
-    Note over PostgreSQL: Lock released, Thread 2 acquires lock
-    BookingService->>Customer A: 200 OK (holdToken, expiresAt)
-    Note over BookingService: Thread 2 evaluates status: 'HELD'
-    BookingService->>PostgreSQL: ROLLBACK (Thread 2)
-    BookingService->>Customer B: 409 Conflict ("Seat 10 is currently reserved")
-```
+2. **Deterministic Locking Order:** Seats are locked in consistent order (`ORDER BY id ASC`) to eliminate deadlocks.
+3. **Atomic Multi-Seat Rollback:** Any `HELD` or `BOOKED` seat triggers an immediate rollback and HTTP `409 Conflict`.
+4. **5-Minute Hold Token:** Unconfirmed holds expire automatically and return seats to `AVAILABLE`.
+5. **Database Constraint:** `uq_show_seat UNIQUE (show_id, seat_id)` enforces integrity at the database level.
 
 ---
 
-## 4. Booking State Machine
+## 4. Role-Based Frontend Architecture
 
-Every booking transitions through strict, auditable states:
-
-```mermaid
-stateDiagram-v2
-    [*] --> AVAILABLE: Show Scheduled
-    AVAILABLE --> HELD: Customer holds seats (5-min token)
-    HELD --> AVAILABLE: Timer expires (Cleanup worker)
-    HELD --> PENDING: Checkout initiated with holdToken
-    PENDING --> CONFIRMED: Payment simulated & verified
-    PENDING --> EXPIRED: Checkout abandoned
-    CONFIRMED --> CANCELLED: Eligible user cancellation
-    CANCELLED --> AVAILABLE: Seats released back to inventory
-```
-
----
-
-## 5. Security & JWT RBAC
-
-- **Access Token:** HMAC SHA-256 (JJWT) with configurable expiration (24h default).
-- **Claims:** `userId`, `role` (`CUSTOMER`, `THEATER_MANAGER`, `ADMIN`), `email`, `assignedCinemaId`.
-- **Gateway Enforcement:** API Gateway validates JWT signatures before routing to protected endpoints and enriches downstream requests with trusted HTTP headers:
-  - `X-User-Id`
-  - `X-User-Role`
-  - `X-User-Email`
-- **Ownership Verification:** Users can only view or cancel bookings that match their authenticated `userId`.
+- **Customer Storefront (`#home`, `#cinemas`, `#profile`):** Unified Obsidian + Terracotta-Amber design system (`Bebas Neue` display headings at weight `400`, `Inter` UI typography, `JetBrains Mono` timers/references), interactive 5-state seat map (`Available`, `VIP Recliner`, `Selected`, `Reserved`, `Sold`), Stripe-inspired checkout, QR M-Ticket confirmation, Trio Pass memberships, and booking history.
+- **Theater Manager Portal (`#theater-portal`):** Linear-inspired sidebar workspace strictly scoped to the assigned theater across 7 pages (`Dashboard`, `Movies`, `Screens`, `Seats & Pricing`, `Shows`, `Reports`, `Revenue`).
+- **Platform Admin Console (`#admin`):** Enterprise sidebar governance hub across 8 pages (`Dashboard`, `Analytics`, `Users`, `Theaters`, `Managers`, `Movies`, `Reports`, `Monitoring`).

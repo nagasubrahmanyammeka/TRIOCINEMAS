@@ -1,6 +1,6 @@
 import axios from 'axios';
 
-const API_BASE_URL = 'http://localhost:8080';
+const API_BASE_URL = import.meta.env.VITE_API_URL || import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000';
 
 const api = axios.create({
   baseURL: API_BASE_URL,
@@ -37,6 +37,7 @@ export const authApi = {
   login: (credentials) => api.post('/api/auth/login', credentials),
   register: (userData) => api.post('/api/auth/register', userData),
   getMe: () => api.get('/api/auth/me'),
+  logout: () => api.post('/api/auth/logout').catch(() => {}),
 };
 
 export const movieApi = {
@@ -51,12 +52,16 @@ export const movieApi = {
 };
 
 export const showApi = {
-  getCinemas: (params) => api.get('/api/cinemas', { params }),
-  getCinemaById: (id) => api.get(`/api/cinemas/${id}`),
-  getCinemaScreens: (id) => api.get(`/api/cinemas/${id}/screens`),
-  createCinema: (data) => api.post('/api/cinemas', data),
-  updateCinema: (id, data) => api.put(`/api/cinemas/${id}`, data),
-  deleteCinema: (id) => api.delete(`/api/cinemas/${id}`),
+  getCinemas: (params) => api.get('/api/theaters', { params }).catch(() => api.get('/api/cinemas', { params })),
+  getCinemaById: (id) => api.get(`/api/theaters/${id}`).catch(() => api.get(`/api/cinemas/${id}`)),
+  getCinemaScreens: (id) => api.get(`/api/theaters/${id}/screens`).catch(() => api.get(`/api/cinemas/${id}/screens`)),
+  createScreen: (cinemaId, data) => api.post(`/api/theaters/${cinemaId}/screens`, data),
+  updateScreen: (screenId, data) => api.put(`/api/theaters/screens/${screenId}`, data),
+  getScreenLayout: (screenId) => api.get(`/api/theaters/screens/${screenId}/layout`),
+  saveScreenLayout: (screenId, data) => api.put(`/api/theaters/screens/${screenId}/layout`, data),
+  createCinema: (data) => api.post('/api/theaters', data),
+  updateCinema: (id, data) => api.put(`/api/theaters/${id}`, data),
+  deleteCinema: (id) => api.delete(`/api/theaters/${id}`),
 
   getShows: (params) => api.get('/api/shows', { params }),
   getShowById: (id) => api.get(`/api/shows/${id}`),
