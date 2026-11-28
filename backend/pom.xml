@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <groupId>com.klu</groupId>
+    <artifactId>movie-booking-system</artifactId>
+    <version>0.0.1-SNAPSHOT</version>
+    <packaging>pom</packaging>
+    <name>Movie Ticket Booking System - Microservices Suite</name>
+    <description>Enterprise Movie Ticket Booking Backend with Spring Boot, Spring Cloud, PostgreSQL, and JWT</description>
+
+    <modules>
+        <module>eureka-server</module>
+        <module>api-gateway</module>
+        <module>user-service</module>
+        <module>user-service-2</module>
+        <module>movie-service</module>
+        <module>movie-service-2</module>
+        <module>theater-service</module>
+        <module>theater-service-2</module>
+        <module>booking-service</module>
+        <module>booking-service-2</module>
+    </modules>
+
+    <properties>
+        <java.version>17</java.version>
+        <spring-boot.version>4.0.7</spring-boot.version>
+        <spring-cloud.version>2025.1.2</spring-cloud.version>
+        <jjwt.version>0.13.0</jjwt.version>
+        <springdoc.version>3.0.2</springdoc.version>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
+        <argLine>-Xms64m -Xmx256m -Xss512k -XX:+EnableDynamicAgentLoading -Xshare:off</argLine>
+    </properties>
+</project>

@@ -1,0 +1,131 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 640" width="1600" height="640">
+  <defs>
+    <!-- Gradients for the Trio Cinematic Emblem -->
+    <linearGradient id="trioMetallicWhite" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" />
+      <stop offset="40%" stop-color="#E8E4FF" />
+      <stop offset="70%" stop-color="#C6B6FF" />
+      <stop offset="100%" stop-color="#7C5CFF" />
+    </linearGradient>
+
+    <linearGradient id="trioPurpleGlow" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#5522E0" />
+      <stop offset="50%" stop-color="#7C5CFF" />
+      <stop offset="100%" stop-color="#B299FF" />
+    </linearGradient>
+
+    <linearGradient id="trioPrismFlare" x1="0%" y1="50%" x2="100%" y2="50%">
+      <stop offset="0%" stop-color="#7C5CFF" stop-opacity="0" />
+      <stop offset="45%" stop-color="#C6B6FF" stop-opacity="0.8" />
+      <stop offset="50%" stop-color="#FFFFFF" stop-opacity="1" />
+      <stop offset="55%" stop-color="#C6B6FF" stop-opacity="0.8" />
+      <stop offset="100%" stop-color="#7C5CFF" stop-opacity="0" />
+    </linearGradient>
+
+    <radialGradient id="apexGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="1" />
+      <stop offset="25%" stop-color="#C6B6FF" stop-opacity="0.85" />
+      <stop offset="60%" stop-color="#7C5CFF" stop-opacity="0.4" />
+      <stop offset="100%" stop-color="#050816" stop-opacity="0" />
+    </radialGradient>
+
+    <linearGradient id="letterGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" />
+      <stop offset="60%" stop-color="#E1D7FF" />
+      <stop offset="100%" stop-color="#9375FF" />
+    </linearGradient>
+
+    <filter id="cinematicGlow" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="8" result="blur" />
+      <feComposite in="SourceGraphic" in2="blur" operator="over" />
+    </filter>
+  </defs>
+
+  <style>
+    .trio-title {
+      font-family: 'Cinzel', 'Trajan Pro', 'Outfit', 'Cinzel Decorative', Georgia, serif;
+      font-weight: 800;
+      letter-spacing: 0.32em;
+      fill: url(#letterGrad);
+    }
+    .trio-sub {
+      font-family: 'Outfit', 'Montserrat', -apple-system, sans-serif;
+      font-weight: 600;
+      letter-spacing: 0.55em;
+      fill: #C6B6FF;
+    }
+    .trio-badge {
+      font-family: 'Outfit', 'Inter', -apple-system, sans-serif;
+      font-weight: 500;
+      letter-spacing: 0.28em;
+      fill: #9499B0;
+    }
+  </style>
+
+  <!-- Ambient Anamorphic Streak Behind Logo -->
+  <ellipse cx="800" cy="220" rx="420" ry="2" fill="url(#trioPrismFlare)" />
+  <ellipse cx="800" cy="220" rx="140" ry="70" fill="url(#apexGlow)" opacity="0.35" />
+
+  <!-- ==================== TRIO CINEMAS ICONIC EMBLEM ==================== -->
+  <g transform="translate(0, 20)">
+    <!-- Arc 1: Left Sweeping Cinema Film Ribbon -->
+    <path d="M 520,310 C 530,220 590,140 700,120 C 760,110 790,140 800,170 C 770,150 720,145 670,165 C 610,190 565,240 555,310 Z"
+          fill="url(#trioMetallicWhite)" opacity="0.95" />
+    
+    <!-- Arc 1 Highlight Rim -->
+    <path d="M 535,290 C 545,225 595,155 690,135 C 740,125 780,145 795,165"
+          fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" opacity="0.8" />
+
+    <!-- Arc 2: Right Sweeping Cinema Film Ribbon -->
+    <path d="M 1080,310 C 1070,220 1010,140 900,120 C 840,110 810,140 800,170 C 830,150 880,145 930,165 C 990,190 1035,240 1045,310 Z"
+          fill="url(#trioMetallicWhite)" opacity="0.95" />
+
+    <!-- Arc 2 Highlight Rim -->
+    <path d="M 1065,290 C 1055,225 1005,155 910,135 C 860,125 820,145 805,165"
+          fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" opacity="0.8" />
+
+    <!-- Arc 3: Center Keystone Pillar & Aperture Core -->
+    <path d="M 775,130 L 825,130 L 820,290 C 820,335 805,355 800,360 C 795,355 780,335 780,290 Z"
+          fill="url(#trioPurpleGlow)" />
+    
+    <!-- Central Prism Diamond (Aperture Focus) -->
+    <polygon points="800,150 835,195 800,240 765,195" fill="url(#trioMetallicWhite)" filter="url(#cinematicGlow)" />
+    <polygon points="800,165 820,195 800,225 780,195" fill="#FFFFFF" />
+
+    <!-- Outer Cinematic Wings / Projector Rays -->
+    <path d="M 460,250 C 510,210 560,190 640,185 L 635,195 C 570,200 520,218 475,258 Z" fill="#7C5CFF" opacity="0.6" />
+    <path d="M 1140,250 C 1090,210 1040,190 960,185 L 965,195 C 1030,200 1080,218 1125,258 Z" fill="#7C5CFF" opacity="0.6" />
+
+    <!-- Dynamic Cinema Beads / Film Dots -->
+    <circle cx="590" cy="170" r="4" fill="#C6B6FF" />
+    <circle cx="630" cy="145" r="4.5" fill="#FFFFFF" />
+    <circle cx="680" cy="130" r="5" fill="#FFFFFF" />
+    <circle cx="920" cy="130" r="5" fill="#FFFFFF" />
+    <circle cx="970" cy="145" r="4.5" fill="#FFFFFF" />
+    <circle cx="1010" cy="170" r="4" fill="#C6B6FF" />
+
+    <!-- Core Focal Sparkle -->
+    <circle cx="800" cy="195" r="14" fill="url(#apexGlow)" />
+  </g>
+
+  <!-- ==================== TRIO CINEMAS TYPOGRAPHY ==================== -->
+  <!-- Main Display Wordmark -->
+  <text x="800" y="450" text-anchor="middle" font-size="78" class="trio-title">
+    TRIO
+  </text>
+
+  <!-- Subtitle -->
+  <text x="800" y="505" text-anchor="middle" font-size="21" class="trio-sub">
+    C I N E M A S
+  </text>
+
+  <!-- Cinema Format Badges -->
+  <text x="800" y="555" text-anchor="middle" font-size="12" class="trio-badge">
+    IMAX WITH LASER   •   DOLBY ATMOS   •   LUXURY RECLINERS
+  </text>
+
+  <!-- Hairline Frame Accents -->
+  <line x1="420" y1="551" x2="520" y2="551" stroke="#7C5CFF" stroke-width="1" opacity="0.5" />
+  <line x1="1080" y1="551" x2="1180" y2="551" stroke="#7C5CFF" stroke-width="1" opacity="0.5" />
+</svg>
+
